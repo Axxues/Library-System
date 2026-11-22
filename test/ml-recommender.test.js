@@ -12,7 +12,8 @@ test('model scoring ranks a known vector first', () => {
 });
 test('falls back without a model or for unknown patron', () => {
   const catalog = [{id:1,author:'X',genre:'G'},{id:2,author:'X',genre:'G'}];
-  assert.deepStrictEqual(recommendWithModel({ patronId:99, scannedBookId:null, catalog, historyIds:[], model:null, k:1 }), [2]);
+  // Scan book 1 so the baseline excludes it, mirroring a real scan event.
+  assert.deepStrictEqual(recommendWithModel({ patronId:99, scannedBookId:1, catalog, historyIds:[], model:null, k:1 }), [2]);
 });
 test('never returns scanned or previously borrowed books', () => {
   const model = { version:1, userIds:[7], itemIds:[1,2,3], userVectors:[[1,0]], itemVectors:[[1,0],[0,1],[1,1]], metadata:{}, popularity:{} };
@@ -47,7 +48,24 @@ test('returns five recommendations by default', () => {
 test('falls back when the known model has no vector for the patron', () => {
   const model = { version:1, userIds:[7], itemIds:[1,2], userVectors:[[1,0]], itemVectors:[[1,0],[0,1]], metadata:{}, popularity:{} };
   const catalog = [{id:1,author:'X',genre:'G'},{id:2,author:'X',genre:'G'}];
-  assert.deepStrictEqual(recommendWithModel({ patronId:99, scannedBookId:null, catalog, historyIds:[], model, k:1 }), [2]);
+  assert.deepStrictEqual(recommendWithModel({ patronId:99, scannedBookId:1, catalog, historyIds:[], model, k:1 }), [2]);
+});
+
+test('no-scan fallback does not silently exclude a catalog book', () => {
+  const catalog = [{id:1,author:'X',genre:'G'},{id:2,author:'X',genre:'G'}];
+  const model = { version:1, userIds:[7], itemIds:[1,2], userVectors:[[1,0]], itemVectors:[[1,0],[0,1]], metadata:{}, popularity:{} };
+  // With no scan, the baseline has no reason to drop book 1: k:1 must return it
+  // for both fallback paths (no model, and unknown patron).
+  assert.deepStrictEqual(recommendWithModel({ patronId:99, scannedBookId:null, catalog, historyIds:[], model:null, k:1 }), [1]);
+  assert.deepStrictEqual(recommendWithModel({ patronId:99, scannedBookId:null, catalog, historyIds:[], model, k:1 }), [1]);
+});
+
+test('string scannedBookId still excludes the scanned book', () => {
+  const model = { version:1, userIds:[7], itemIds:[1,2,3], userVectors:[[1,0]], itemVectors:[[1,0],[0,1],[1,1]], metadata:{}, popularity:{} };
+  const catalog = [{id:1,author:'X',genre:'G'},{id:2,author:'Y',genre:'H'},{id:3,author:'Z',genre:'I'}];
+  const out = recommendWithModel({ patronId:7, scannedBookId:'2', catalog, historyIds:[1], model, k:2 });
+  assert.ok(!out.includes(1) && !out.includes(2));
+  assert.deepStrictEqual(out, [3]);
 });
 test('fallback keeps co-borrow and popularity signals', () => {
   const catalog = [{id:1,author:'A',genre:'G'},{id:2,author:'B',genre:'H'}];
@@ -74,4 +92,21 @@ test('loadModel reads the committed artifact from its default path', () => {
   assert.ok(Array.isArray(model.userIds) && model.userIds.length > 0);
   assert.strictEqual(model.userVectors.length, model.userIds.length);
   assert.strictEqual(model.itemVectors.length, model.itemIds.length);
+});
+
+test('non-finite vector entries are rejected by loadModel and force a scoring fallback', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-model-bad-vector-'));
+  try {
+    const corrupt = { version:1, userIds:[7], itemIds:[1,2], userVectors:[[1,null]], itemVectors:[[1,0],[0,1]], metadata:{}, popularity:{} };
+    const file = path.join(dir, 'corrupt.json');
+    fs.writeFileSync(file, JSON.stringify(corrupt));
+    assert.strictEqual(loadModel(file), null);
+
+    // A corrupt model passed directly (bypassing loadModel) must not score
+    // quietly with the null entry coerced to 0; it falls back to the baseline.
+    const catalog = [{id:1,author:'X',genre:'G'},{id:2,author:'X',genre:'G'}];
+    assert.deepStrictEqual(recommendWithModel({ patronId:7, scannedBookId:1, catalog, historyIds:[], model:corrupt, k:1 }), [2]);
+  } finally {
+    fs.rmSync(dir, { recursive:true, force:true });
+  }
 });

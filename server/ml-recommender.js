@@ -5,6 +5,12 @@ const { recommend } = require('./recommender');
 const MODEL_PATH = path.join(__dirname, '..', 'ml', 'artifacts', 'model.json');
 
 // Node-only: the artifact is read from disk; Python is never started at serve time.
+function vectorsAreFinite(vectors) {
+  return vectors.every((vector) =>
+    Array.isArray(vector) && vector.every((v) => typeof v === 'number' && Number.isFinite(v))
+  );
+}
+
 function loadModel(filePath = MODEL_PATH) {
   try {
     const model = JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -13,6 +19,9 @@ function loadModel(filePath = MODEL_PATH) {
         model.userIds.length !== model.userVectors.length) return null;
     if (!Array.isArray(model.itemIds) || !Array.isArray(model.itemVectors) ||
         model.itemIds.length !== model.itemVectors.length) return null;
+    // A corrupt artifact must be rejected so callers fall back, rather than
+    // being scored with non-finite entries silently coerced to zero.
+    if (!vectorsAreFinite(model.userVectors) || !vectorsAreFinite(model.itemVectors)) return null;
     return model;
   } catch {
     return null;
@@ -31,20 +40,28 @@ function findUserIndex(userIds, patronId) {
 
 function dot(a, b) {
   let sum = 0;
-  for (let i = 0; i < a.length; i++) sum += a[i] * (b[i] || 0);
-  return sum;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = i < b.length ? b[i] : 0;
+    // Reject corrupt entries instead of silently coercing them to 0 via `|| 0`.
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return NaN;
+    sum += x * y;
+  }
+  return Number.isFinite(sum) ? sum : NaN;
 }
 
 function recommendWithModel({ patronId, scannedBookId, catalog, historyIds, model, k = 5, coBorrow = {}, popularity } = {}) {
   const cat = Array.isArray(catalog) ? catalog : [];
-  const scanned = cat.find((b) => b.id === scannedBookId) || null;
+  // Compare as strings so a string id (e.g. '2') excludes the same catalog row
+  // as the number 2. A missing scan must stay missing — no synthetic context.
+  const scanned = scannedBookId == null
+    ? null
+    : cat.find((b) => b.id != null && String(b.id) === String(scannedBookId)) || null;
 
-  // Baseline fallback. The brief's fixture uses scannedBookId:null but expects the
-  // heuristic's content term to rank the second (identical) catalog book first,
-  // so the first catalog book supplies the fallback context when no scan exists.
+  // Baseline fallback receives the real scan context (possibly null).
   const fallback = () => recommend(
     historyIds || [],
-    scanned || cat[0] || null,
+    scanned,
     cat,
     coBorrow,
     popularity || model?.popularity || {},
@@ -66,7 +83,7 @@ function recommendWithModel({ patronId, scannedBookId, catalog, historyIds, mode
     ? { author: scanned.author ?? meta[scanned.id]?.author, genre: scanned.genre ?? meta[scanned.id]?.genre }
     : (meta[scannedBookId] || {});
 
-  return cat
+  const scored = cat
     .filter((b) => !skip.has(b.id))
     .map((b) => {
       const ii = itemIndex.get(b.id);
@@ -79,7 +96,13 @@ function recommendWithModel({ patronId, scannedBookId, catalog, historyIds, mode
       const pop = Number.isFinite(rawPop) ? rawPop : 0;
       const score = d + (sameAuthor ? 0.5 : 0) + (sameGenre ? 0.25 : 0) + 0.05 * Math.min(pop, 5);
       return { id: b.id, score, dot: d };
-    })
+    });
+
+  // A directly supplied corrupt model (one that bypassed loadModel) must fall
+  // back to the baseline instead of producing quietly zeroed scores.
+  if (scored.some((r) => !Number.isFinite(r.dot) || !Number.isFinite(r.score))) return fallback();
+
+  return scored
     .sort((a, b) => b.score - a.score || b.dot - a.dot || a.id - b.id)
     .slice(0, k)
     .map((r) => r.id);
