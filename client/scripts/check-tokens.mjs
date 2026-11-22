@@ -6,6 +6,8 @@ const read = (relativePath) =>
 
 const css = read('../src/index.css');
 const tailwindConfig = read('../tailwind.config.js');
+const login = read('../src/pages/Login.jsx');
+const desk = read('../src/pages/Desk.jsx');
 
 const layoutFiles = ['Layout.jsx', 'Navbar.jsx', 'Sidebar.jsx'];
 const layouts = layoutFiles
@@ -29,6 +31,14 @@ const checks = [
   ['layouts: NAV_SECTIONS (categorized navigation)', layouts.includes('NAV_SECTIONS')],
   ['layouts: matchMedia (responsive collapse)', layouts.includes('matchMedia')],
   ['layouts: onLogout (sign-out handler)', layouts.includes('onLogout')],
+
+  // Login + Desk rebuild (Task 3): new civic typography plus preserved behaviors.
+  ['pages/Login.jsx: totpRequired (2FA step preserved)', login.includes('totpRequired')],
+  ['pages/Login.jsx: font-serif (Fraunces heading)', login.includes('font-serif')],
+  ['pages/Desk.jsx: font-serif (Fraunces heading)', desk.includes('font-serif')],
+  ['pages/Desk.jsx: loading state', desk.includes('loading')],
+  ['pages/Desk.jsx: MetricCard (KPI strip preserved)', desk.includes('MetricCard')],
+  ['pages/Desk.jsx: Skeleton (loading suites preserved)', desk.includes('Skeleton')],
 ];
 
 const failed = checks.filter(([, passed]) => !passed);
