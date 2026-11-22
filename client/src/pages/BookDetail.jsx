@@ -2,11 +2,75 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Printer, QrCode, Wrench } from 'lucide-react';
 import { api, API_BASE } from '../api.js';
-import { Cover } from '../cover.jsx';
+import { cn } from '../lib/cn.js';
+import { Cover, hue, initials } from '../cover.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
+import { Skeleton, SkeletonCover } from '../components/ui/skeleton.jsx';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/table.jsx';
+
+const CONDITIONS = ['Good', 'Worn', 'Damaged'];
+const conditionDot = { Good: 'bg-success', Worn: 'bg-warning', Damaged: 'bg-destructive' };
+
+function SpineCover({ title, genre, src, size = 'md' }) {
+  if (src) return <Cover title={title} size={size} src={src} />;
+  const h = hue(genre || title);
+  const dims = { sm: 'h-11 w-8 text-[10px]', md: 'h-20 w-14 text-sm', lg: 'h-32 w-24 text-xl' }[size] || 'h-20 w-14 text-sm';
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('inline-flex shrink-0 overflow-hidden rounded-sm border border-line shadow-xs', dims)}
+      style={{ backgroundColor: `hsl(${h} 32% 30%)`, color: `hsl(${h} 55% 92%)` }}
+    >
+      <span className="w-1.5 shrink-0" style={{ backgroundColor: `hsl(${h} 58% 48%)` }} />
+      <span className="flex flex-1 items-center justify-center font-semibold">{initials(title)}</span>
+    </span>
+  );
+}
+
+function Panel({ className, children }) {
+  return (
+    <section className={cn('min-w-0 rounded-md border border-line bg-surface p-5 shadow-card sm:p-6', className)}>
+      {children}
+    </section>
+  );
+}
+
+// ponytail: one page per title family — same name (case-insensitive) shares the page
+const pickFamily = (d, id) => {
+  if (!Array.isArray(d)) return [];
+  const anchor = d.find((r) => String(r.id) === String(id));
+  if (!anchor) return [];
+  const key = (anchor.title || '').trim().toLowerCase();
+  return d.filter((r) => (r.title || '').trim().toLowerCase() === key);
+};
+
+function DetailSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Loading book details">
+      <Skeleton className="h-4 w-48" />
+      <Panel className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <SkeletonCover size="lg" />
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-64 rounded-sm" />
+          <Skeleton className="h-3 w-48 rounded-sm" />
+          <Skeleton className="h-5 w-32 rounded-full" />
+        </div>
+      </Panel>
+      <Panel className="space-y-3 p-4 sm:p-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4 border-b border-line/70 pb-3 last:border-0 last:pb-0">
+            <Skeleton className="h-4 w-28 rounded-sm" />
+            <Skeleton className="h-5 w-16 rounded-full" />
+            <Skeleton className="h-6 w-20 rounded-sm" />
+            <Skeleton className="ml-auto h-7 w-14 rounded-sm" />
+          </div>
+        ))}
+      </Panel>
+    </div>
+  );
+}
 
 export default function BookDetail() {
   const { id } = useParams();
@@ -19,25 +83,16 @@ export default function BookDetail() {
   const [condValue, setCondValue] = useState('Good');
   const [condNote, setCondNote] = useState('');
 
-  // ponytail: one page per title family — same name (case-insensitive) shares the page
-  const normKey = (t) => (t || '').trim().toLowerCase();
-  const pickFamily = (d) => {
-    if (!Array.isArray(d)) return [];
-    const anchor = d.find((r) => String(r.id) === String(id));
-    if (!anchor) return [];
-    const key = normKey(anchor.title);
-    return d.filter((r) => normKey(r.title) === key);
-  };
   const fetchBook = () => {
     api('/api/catalog')
-      .then((d) => setRows(pickFamily(d)))
+      .then((d) => setRows(pickFamily(d, id)))
       .catch(() => setRows([]));
   };
 
   useEffect(() => {
     let live = true;
     api('/api/catalog')
-      .then((d) => { if (live) setRows(pickFamily(d)); })
+      .then((d) => { if (live) setRows(pickFamily(d, id)); })
       .catch(() => { if (live) setRows([]); });
     return () => { live = false; };
   }, [id]);
@@ -71,149 +126,190 @@ export default function BookDetail() {
     }
   };
 
-  if (rows === null) return <p className="py-10 text-center text-sm text-muted-foreground">Loading book…</p>;
-  if (rows.length === 0) return (<div className="py-10 text-center">
-    <p className="font-semibold">Book not found.</p>
-    <p className="mt-1 text-sm text-muted-foreground">It may have been removed from the catalog.</p>
-    <Link to="/catalog" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">Back to Library Catalog</Link>
-  </div>);
+  if (rows === null) return <DetailSkeleton />;
+  if (rows.length === 0) return (
+    <Panel className="text-center">
+      <AlertCircle className="mx-auto size-8 text-muted-foreground" />
+      <p className="mt-3 font-semibold text-ink">Book not found.</p>
+      <p className="mt-1 text-xs text-muted-foreground">It may have been removed from the catalog.</p>
+      <Link to="/catalog" className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-accent underline underline-offset-2 hover:text-ink">
+        <ArrowLeft className="size-3.5" /> Back to library catalog
+      </Link>
+    </Panel>
+  );
 
   const book = rows[0];
   const copies = rows.filter((r) => r.copyCode);
   const avail = copies.filter((r) => r.status === 'Available').length;
 
-  return (<div className="space-y-6">
-    <Link to="/catalog" className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground">
-      <ArrowLeft className="h-3.5 w-3.5" /> Back to Library Catalog
-    </Link>
+  return (
+    <div className="space-y-6 text-ink">
+      <Link to="/catalog" className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-accent">
+        <ArrowLeft className="size-3.5" /> Back to library catalog
+      </Link>
 
-    <div className="flex flex-col gap-4 rounded-3xl border border-border/70 bg-card p-6 shadow-card sm:flex-row sm:items-center">
-      <Cover title={book.title} size="lg" src={book.cover} />
-      <div className="min-w-0 flex-1">
-        <h2 className="heading-2">{book.title}</h2>
-        <p className="text-sm text-muted-foreground">{book.author}{book.classification ? ` · ${book.classification}` : ''}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Badge variant="default">{book.genre || 'General'}</Badge>
-          <span className="text-xs text-muted-foreground">{copies.length} {copies.length === 1 ? 'copy' : 'copies'} · {avail} available · {copies.length - avail} on loan</span>
-        </div>
-      </div>
-    </div>
-
-    <div className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-card">
-      <Table>
-        <TableHeader><TableRow><TableHead>Copy Code</TableHead><TableHead>Status</TableHead><TableHead>Condition</TableHead><TableHead className="text-right">QR Label</TableHead></TableRow></TableHeader>
-        <TableBody>
-          {copies.map((c) => (
-            <TableRow key={c.copyCode}>
-              <TableCell className="font-mono text-xs font-semibold">{c.copyCode}</TableCell>
-              <TableCell><Badge variant={c.status === 'Available' ? 'success' : 'default'} >{c.status || 'Available'}</Badge></TableCell>
-              <TableCell>
-                <button
-                  type="button"
-                  onClick={() => openCond(c)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-2 py-0.5 text-xs font-medium transition-colors hover:bg-muted"
-                  title={c.conditionNote ? `${c.condition || 'Good'} — ${c.conditionNote}` : `Update condition for ${c.copyCode}`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${c.condition === 'Damaged' ? 'bg-rose-500' : c.condition === 'Worn' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-                  <span>{c.condition || 'Good'}</span>
-                  <Wrench className="ml-0.5 h-3 w-3 text-muted-foreground/60" />
-                </button>
-                {c.conditionNote && <p className="mt-1 max-w-[220px] truncate text-xs text-muted-foreground" title={c.conditionNote}>{c.conditionNote}</p>}
-              </TableCell>
-              <TableCell className="text-right">
-                <Button size="sm" variant="outline" onClick={() => setQrCopy(c)} className="h-8 rounded-lg px-2.5 text-xs">
-                  <QrCode className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" /> QR
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {copies.length === 0 && <p className="py-7 text-center text-sm text-muted-foreground">No physical copies registered yet.</p>}
-    </div>
-
-    <Dialog open={condOpen} onClose={() => setCondOpen(false)}>
-      <div className="space-y-4">
-        <div className="flex items-center gap-2.5 border-b border-border/70 pb-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600">
-            <Wrench className="h-4 w-4" />
+      {/* Masthead — the page's single serif moment. */}
+      <header className="flex flex-col gap-5 rounded-md border border-line bg-surface p-5 shadow-card sm:flex-row sm:items-center sm:p-6">
+        <SpineCover title={book.title} genre={book.genre} src={book.cover} size="lg" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-accent">Title record · physical copies</p>
+          <h1 className="font-serif text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-[2rem]">{book.title}</h1>
+          <p className="text-xs text-muted-foreground">{book.author}{book.classification ? ` · ${book.classification}` : ''}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="neutral">{book.genre || 'General'}</Badge>
+            <Badge variant={avail > 0 ? 'success' : 'warning'} statusDot>
+              {avail > 0 ? `${avail} of ${copies.length} available` : 'All copies on loan'}
+            </Badge>
           </div>
+        </div>
+      </header>
+
+      <Panel className="space-y-4 p-4 sm:p-4">
+        <div className="flex items-center justify-between border-b border-line pb-3">
           <div>
-            <h3 className="text-base font-bold text-foreground">Update Physical Condition</h3>
-            <p className="font-mono text-xs text-muted-foreground">{selectedCopy?.copyCode} · {book.title}</p>
+            <h2 className="text-sm font-bold text-ink">Copy register</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">Update a copy's physical condition or print its QR spine label.</p>
           </div>
+          <Badge variant="neutral">{copies.length} {copies.length === 1 ? 'copy' : 'copies'}</Badge>
         </div>
 
-        {condErr && (
-          <div className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" role="alert">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{condErr}</span>
+        {copies.length > 0 ? (
+          <div className="overflow-hidden rounded-sm border border-line">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Copy code</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Condition</TableHead>
+                  <TableHead className="text-right">QR label</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {copies.map((c) => (
+                  <TableRow key={c.copyCode}>
+                    <TableCell className="font-mono text-xs font-semibold">{c.copyCode}</TableCell>
+                    <TableCell>
+                      <Badge variant={c.status === 'Available' ? 'success' : 'warning'} statusDot>{c.status || 'Available'}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <button
+                        type="button"
+                        onClick={() => openCond(c)}
+                        className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-canvas px-2 py-1 text-xs font-medium text-ink transition-colors hover:bg-accent-soft"
+                        title={c.conditionNote ? `${c.condition || 'Good'} — ${c.conditionNote}` : `Update condition for ${c.copyCode}`}
+                      >
+                        <span className={cn('size-1.5 rounded-full', conditionDot[c.condition] || conditionDot.Good)} />
+                        {c.condition || 'Good'}
+                        <Wrench className="size-3 text-muted-foreground" />
+                      </button>
+                      {c.conditionNote && (
+                        <p className="mt-1 max-w-[220px] truncate text-xs text-muted-foreground" title={c.conditionNote}>{c.conditionNote}</p>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button size="sm" variant="outline" onClick={() => setQrCopy(c)}>
+                        <QrCode className="size-3.5 text-accent" /> QR
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : (
+          <p className="py-8 text-center text-xs text-muted-foreground">No physical copies registered yet.</p>
+        )}
+      </Panel>
+
+      {/* Condition dialog — Good / Worn / Damaged */}
+      <Dialog open={condOpen} onClose={() => setCondOpen(false)}>
+        <div className="space-y-4">
+          <div className="flex items-start gap-2.5 border-b border-line pb-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-sm border border-line bg-warning/10 text-warning">
+              <Wrench className="size-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-ink">Update physical condition</h2>
+              <p className="font-mono text-xs text-muted-foreground">{selectedCopy?.copyCode} · {book.title}</p>
+            </div>
+          </div>
+
+          {condErr && (
+            <div role="alert" className="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>{condErr}</span>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-ink">Physical grading</p>
+            <div className="grid grid-cols-3 gap-2">
+              {CONDITIONS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCondValue(c)}
+                  className={cn(
+                    'flex flex-col items-center justify-center gap-1.5 rounded-sm border p-3 text-xs font-semibold transition-colors',
+                    condValue === c ? 'border-accent bg-accent-soft/60 text-accent' : 'border-line bg-canvas text-muted-foreground hover:bg-accent-soft/40'
+                  )}
+                >
+                  <span className={cn('size-2.5 rounded-full', conditionDot[c])} />
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="condition-note" className="text-xs font-semibold text-ink">Condition note (optional)</label>
+            <textarea
+              id="condition-note"
+              value={condNote}
+              onChange={(e) => setCondNote(e.target.value)}
+              maxLength={500}
+              rows={3}
+              placeholder="e.g. torn page 42, loose spine, pen marks on back cover…"
+              className="w-full resize-none rounded-sm border border-line bg-canvas px-3 py-2 text-sm text-ink shadow-xs outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-accent/25"
+            />
+            <p className="text-right text-[11px] text-muted-foreground">{condNote.length}/500</p>
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 border-t border-line pt-3">
+            <Button variant="outline" onClick={() => setCondOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveCondition} disabled={condBusy}>
+              {condBusy ? 'Updating…' : 'Save condition'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* QR label dialog — Escape and backdrop close via the Dialog primitive. */}
+      <Dialog open={!!qrCopy} onClose={() => setQrCopy(null)}>
+        {qrCopy && (
+          <div className="space-y-4 text-center">
+            <div className="border-b border-line pb-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-accent">Spine label · ready to print</p>
+              <h2 className="mt-1 text-sm font-bold text-ink">{book.title}</h2>
+              <p className="mt-0.5 font-mono text-xs text-muted-foreground">{qrCopy.copyCode}</p>
+            </div>
+            <div className="mx-auto inline-block rounded-sm border border-line bg-white p-4 shadow-xs">
+              <img
+                src={`${API_BASE}/api/qr/${qrCopy.copyCode}`}
+                alt={`QR code for ${qrCopy.copyCode}`}
+                className="size-48 object-contain"
+              />
+              <p className="mt-2 font-mono text-xs font-bold text-slate-800">{qrCopy.copyCode}</p>
+            </div>
+            <div className="flex items-center justify-center gap-3 border-t border-line pt-3">
+              <Button variant="outline" onClick={() => window.print()}>
+                <Printer className="size-4" /> Print label
+              </Button>
+              <Button onClick={() => setQrCopy(null)}>Done</Button>
+            </div>
           </div>
         )}
-
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Select physical grading for this copy:</p>
-          <div className="grid grid-cols-3 gap-2">
-            {['Good', 'Worn', 'Damaged'].map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setCondValue(c)}
-                className={`flex flex-col items-center justify-center rounded-xl border p-3 text-xs font-semibold transition-all ${
-                  condValue === c
-                    ? 'border-primary bg-primary/10 text-primary shadow-xs'
-                    : 'border-border/70 hover:bg-muted text-muted-foreground'
-                }`}
-              >
-                <span className={`mb-1.5 h-2.5 w-2.5 rounded-full ${c === 'Damaged' ? 'bg-rose-500' : c === 'Worn' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-                {c}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Describe specific issues for this copy:</p>
-          <textarea
-            value={condNote}
-            onChange={(e) => setCondNote(e.target.value)}
-            maxLength={500}
-            rows={3}
-            placeholder="e.g. torn page 42, loose spine, pen marks on back cover…"
-            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
-          />
-        </div>
-
-        <div className="flex items-center justify-end gap-2.5 border-t border-border/50 pt-3">
-          <Button type="button" variant="outline" onClick={() => setCondOpen(false)} className="rounded-xl">
-            Cancel
-          </Button>
-          <Button onClick={handleSaveCondition} disabled={condBusy} className="rounded-xl shadow-primary-sm">
-            {condBusy ? 'Updating…' : 'Save Changes'}
-          </Button>
-        </div>
-      </div>
-    </Dialog>
-
-    <Dialog open={!!qrCopy} onClose={() => setQrCopy(null)}>
-      {qrCopy && (
-        <div className="space-y-4 text-center">
-          <div className="border-b border-border/70 pb-3">
-            <h3 className="text-base font-bold text-foreground">{book.title}</h3>
-            <p className="mt-0.5 font-mono text-xs text-muted-foreground">{qrCopy.copyCode}</p>
-          </div>
-          <div className="mx-auto inline-block rounded-2xl border border-border/80 bg-white p-4 shadow-xs">
-            <img src={`${API_BASE}/api/qr/${qrCopy.copyCode}`} alt={`QR code for ${qrCopy.copyCode}`} className="h-48 w-48 object-contain" />
-            <p className="mt-2 font-mono text-xs font-bold text-slate-800">{qrCopy.copyCode}</p>
-          </div>
-          <div className="flex items-center justify-center gap-3 pt-2">
-            <Button variant="outline" size="sm" onClick={() => window.print()} className="rounded-xl">
-              <Printer className="mr-1.5 h-4 w-4" /> Print Label
-            </Button>
-            <Button size="sm" onClick={() => setQrCopy(null)} className="rounded-xl">Done</Button>
-          </div>
-        </div>
-      )}
-    </Dialog>
-  </div>);
+      </Dialog>
+    </div>
+  );
 }

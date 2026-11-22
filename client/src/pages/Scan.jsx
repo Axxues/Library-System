@@ -8,24 +8,75 @@ import {
   CameraOff,
   CheckCircle2,
   Clock,
-  CornerDownLeft,
-  ExternalLink,
-  FileText,
   Layers,
   Printer,
   QrCode,
   RotateCcw,
   Sparkles,
-  Tag,
-  UserCheck,
-  UserX,
   Users,
 } from 'lucide-react';
 import { api } from '../api.js';
-import { Cover } from '../cover.jsx';
+import { cn } from '../lib/cn.js';
+import { hue, initials } from '../cover.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
+
+/* Flat, genre-coloured spine used whenever a title has no uploaded cover. */
+function SpineCover({ title, genre, size = 'md', className }) {
+  const h = hue(genre || title);
+  const dims = {
+    sm: 'h-11 w-8 text-[10px]',
+    md: 'h-20 w-14 text-sm',
+    lg: 'h-32 w-24 text-xl',
+  }[size] || 'h-20 w-14 text-sm';
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('inline-flex shrink-0 overflow-hidden rounded-sm border border-line shadow-xs', dims, className)}
+      style={{ backgroundColor: `hsl(${h} 32% 30%)`, color: `hsl(${h} 55% 92%)` }}
+    >
+      <span className="w-1.5 shrink-0" style={{ backgroundColor: `hsl(${h} 58% 48%)` }} />
+      <span className="flex flex-1 items-center justify-center font-semibold">{initials(title)}</span>
+    </span>
+  );
+}
+
+function Panel({ className, children }) {
+  return (
+    <section className={cn('min-w-0 rounded-md border border-line bg-surface p-5 shadow-card sm:p-6', className)}>
+      {children}
+    </section>
+  );
+}
+
+function Notice({ tone = 'error', icon: Icon = AlertCircle, children }) {
+  const tones = {
+    error: 'border-destructive/30 bg-destructive/10 text-destructive',
+    warning: 'border-warning/30 bg-warning/10 text-warning',
+    success: 'border-success/30 bg-success/10 text-success',
+  };
+  return (
+    <div role="alert" className={cn('flex items-start gap-2 rounded-sm border p-3 text-xs leading-relaxed', tones[tone])}>
+      <Icon className="mt-0.5 size-4 shrink-0" />
+      <span>{children}</span>
+    </div>
+  );
+}
+
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!mq) return undefined;
+    const onChange = (e) => setReduced(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+  return reduced;
+}
 
 function useCamera() {
   const v = useRef(null);
@@ -81,9 +132,9 @@ function useCamera() {
 }
 
 const STEPS = [
-  { id: 'patron', label: '1. Patron Identity', hint: 'Scan membership QR or type patron ID.' },
-  { id: 'copy', label: '2. Book Copy Barcode', hint: 'Scan the accession barcode on the book.' },
-  { id: 'confirm', label: '3. Authorize Transaction', hint: 'Verify records and choose Checkout or Return.' },
+  { id: 'patron', label: '1. Patron identity', hint: 'Scan a membership QR or type the patron code.' },
+  { id: 'copy', label: '2. Book copy barcode', hint: 'Scan the accession barcode printed on each spine.' },
+  { id: 'confirm', label: '3. Authorize transaction', hint: 'Verify the record, then choose checkout or return.' },
 ];
 
 export default function Scan() {
@@ -95,6 +146,7 @@ export default function Scan() {
   const [busy, setBusy] = useState(false);
   const [dir, setDir] = useState({ patrons: [], catalog: [], recent: [] });
   const cam = useCamera();
+  const reduced = useReducedMotion();
 
   const setForStep = step === 0 ? setP : setC;
 
@@ -180,547 +232,459 @@ export default function Scan() {
     : '—';
 
   return (
-    <div className="space-y-6">
-      {/* Station Command Banner */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-border/70 bg-gradient-to-r from-card via-card to-primary/5 p-6 shadow-card sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Circulation Scanner Terminal
+    <div className="space-y-6 text-ink">
+      {/* Station masthead — the page's single serif moment. */}
+      <header className="flex flex-col justify-between gap-4 rounded-md border border-line bg-surface p-5 shadow-card sm:flex-row sm:items-center sm:p-6">
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-accent">
+            Sto. Tomas Public Library · Circulation desk
+          </p>
+          <h1 className="font-serif text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-[2rem]">
+            Dual-QR circulation station
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Automated Dual-QR optical scan station for borrower cards and book barcodes
+          <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+            Verify a borrower pass, register the accession barcodes, then authorize the transaction.
+            Every completed scan is recorded in the shift log below.
           </p>
         </div>
-      </div>
+        <div className="flex shrink-0 items-center gap-2 self-start rounded-sm border border-line bg-canvas px-3 py-2 sm:self-auto">
+          <span className="live-dot" aria-hidden="true" />
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Station online</span>
+        </div>
+      </header>
 
-      {/* 3-Stage Connected Workflow Breadcrumb */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      {/* Three-stage workflow */}
+      <ol className="grid gap-3 sm:grid-cols-3">
         {STEPS.map((s, idx) => {
-          const isActive = idx === step;
-          const isDone = idx < step;
+          const isActive = idx === step && !out;
+          const isDone = idx < step || !!out;
           return (
-            <div
+            <li
               key={s.id}
               onClick={() => {
-                if (idx < step) {
+                if (idx < step && !out) {
                   cam.stop();
                   setStep(idx);
                 }
               }}
-              className={`flex items-center gap-3 rounded-2xl border p-4 transition-all duration-150 ${
-                idx < step ? 'cursor-pointer hover:bg-muted/40' : ''
-              } ${
-                isActive
-                  ? 'border-primary/60 bg-primary/5 shadow-xs'
-                  : isDone
-                  ? 'border-border/80 bg-card'
-                  : 'border-border/40 bg-card/40 opacity-70'
-              }`}
+              className={cn(
+                'flex items-center gap-3 rounded-sm border p-4 transition-colors',
+                idx < step && !out ? 'cursor-pointer hover:bg-accent-soft/50' : '',
+                isActive ? 'border-accent/50 bg-accent-soft/40' : isDone ? 'border-line bg-surface' : 'border-line bg-canvas/60 opacity-70'
+              )}
             >
-              <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
-                  isActive
-                    ? 'bg-primary text-primary-foreground shadow-primary-sm'
-                    : isDone
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                    : 'bg-muted text-muted-foreground'
-                }`}
-              >
-                {isDone ? '✓' : idx + 1}
+              <span className={cn(
+                'flex size-8 shrink-0 items-center justify-center rounded-sm text-xs font-bold',
+                isActive ? 'bg-accent text-accent-foreground' : isDone ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'
+              )}>
+                {isDone ? <CheckCircle2 className="size-4" /> : idx + 1}
               </span>
               <div className="min-w-0">
-                <p className={`text-xs font-bold ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
-                  {s.label}
-                </p>
-                <p className="text-[11px] text-muted-foreground truncate">{s.hint}</p>
+                <p className={cn('text-xs font-bold', isActive ? 'text-accent' : 'text-ink')}>{s.label}</p>
+                <p className="truncate text-[11px] text-muted-foreground">{s.hint}</p>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
 
-      {/* Split Console Grid */}
-      <div className="grid items-start gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        {/* Left Console: Viewfinder + Input */}
-        <div className="space-y-6">
-          <div className="rounded-3xl border border-border/70 bg-card p-6 shadow-card space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-border/50">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <QrCode className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-foreground">
-                    {step === 0 ? "Identify Patron" : step === 1 ? "Identify Book Copy" : "Authorize Transaction"}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">{STEPS[step].hint}</p>
-                </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+        {/* Left: scanner console */}
+        <Panel className="space-y-5">
+          <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
+            <div className="flex items-start gap-2.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-sm border border-line bg-accent-soft text-accent">
+                <QrCode className="size-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-ink">
+                  {step === 0 ? 'Identify patron' : step === 1 ? 'Register book copies' : 'Authorize transaction'}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">{STEPS[step].hint}</p>
               </div>
-              {step > 0 && !out && (
-                <Button variant="outline" size="sm" onClick={back} className="text-xs rounded-xl">
-                  Back
-                </Button>
-              )}
             </div>
+            {step > 0 && !out && (
+              <Button variant="outline" size="sm" onClick={back}>Back</Button>
+            )}
+          </div>
 
-            {/* Input & Camera Area */}
-            {!out && (
-              <div className="space-y-4 pt-1">
-                {step === 0 && (
-                  <div className="space-y-3">
-                    <div>
-                      <label className="mb-1.5 flex items-center justify-between text-xs font-semibold text-muted-foreground">
-                        <span>Patron Membership Code</span>
-                      </label>
-                      <div className="relative">
-                        <Input
-                          className="font-mono text-sm pl-9"
-                          value={patronCode}
-                          onChange={(e) => setP(e.target.value)}
-                          placeholder="Type or scan patron QR code…"
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && patronCode.trim()) next();
-                          }}
-                        />
-                        <Users className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      </div>
+          {!out ? (
+            <div className="space-y-5">
+              {step === 0 && (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label htmlFor="scan-patron" className="text-xs font-semibold text-ink">Patron membership code</label>
+                    <div className="relative">
+                      <Input
+                        id="scan-patron"
+                        className="pl-9 font-mono text-sm"
+                        value={patronCode}
+                        onChange={(e) => setP(e.target.value)}
+                        placeholder="Type or scan a patron code…"
+                        onKeyDown={(e) => { if (e.key === 'Enter' && patronCode.trim()) next(); }}
+                      />
+                      <Users className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
                     </div>
-
-                    {patronCode.trim() && (
-                      patron ? (
-                        <div className="flex items-center justify-between rounded-2xl border border-emerald-500/30 bg-emerald-50/50 p-4 dark:bg-emerald-950/20">
-                          <div className="flex items-center gap-3">
-                            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white font-bold text-sm">
-                              {patron.name.trim()[0]}
-                            </span>
-                            <div>
-                              <p className="text-sm font-bold text-foreground">{patron.name}</p>
-                              <p className="text-xs font-mono text-muted-foreground">{patron.code} · {patron.role || 'Active Member'}</p>
-                            </div>
-                          </div>
-                          <Badge variant="success" >Verified</Badge>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-50/60 p-3 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
-                          <AlertCircle className="h-4 w-4 shrink-0" />
-                          <span>Unregistered patron code. Check barcode on ID pass.</span>
-                        </div>
-                      )
-                    )}
+                    <p className="text-[11px] text-muted-foreground">Manual entry works even when no camera is available.</p>
                   </div>
-                )}
 
-                {step === 1 && (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between rounded-xl bg-muted/40 px-3.5 py-2 text-xs">
-                      <span className="text-muted-foreground">Assigned Borrower:</span>
-                      <div className="flex items-center gap-2 font-semibold text-foreground">
-                        <span>{patron?.name || patronCode}</span>
-                        <button
-                          type="button"
-                          onClick={() => { cam.stop(); setStep(0); }}
-                          className="text-xs text-primary underline hover:text-primary-hover"
-                        >
-                          Change
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 flex items-center justify-between text-xs font-semibold text-muted-foreground">
-                        <span>Book Accession / Barcode</span>
-                      </label>
-                      <div className="relative">
-                        <Input
-                          className="font-mono text-sm pl-9"
-                          value={copyCode}
-                          onChange={(e) => setC(e.target.value)}
-                          placeholder="Type or scan book copy barcode…"
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && copyCode.trim()) addBook();
-                          }}
-                        />
-                        <BookOpen className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      </div>
-                    </div>
-
-                    {copyCode.trim() && (
-                      book ? (
-                        <div className="flex items-center justify-between rounded-2xl border border-blue-500/30 bg-blue-50/50 p-4 dark:bg-blue-950/20">
-                          <div className="flex items-center gap-3">
-                            <Cover title={book.title} size="md" />
-                            <div className="min-w-0">
-                              <p className="text-sm font-bold text-foreground truncate">{book.title}</p>
-                              <p className="text-xs text-muted-foreground">{book.author} · {book.genre}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <Badge variant={book.status === 'Available' ? 'success' : 'default'} >
-                              {book.status}
-                            </Badge>
+                  {patronCode.trim() && (
+                    patron ? (
+                      <div className="flex items-center justify-between gap-3 rounded-sm border border-success/30 bg-success/10 p-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-accent text-sm font-bold text-accent-foreground">
+                            {patron.name.trim()[0]}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-ink">{patron.name}</p>
+                            <p className="font-mono text-xs text-muted-foreground">{patron.code} · {patron.role || 'Active member'}</p>
                           </div>
                         </div>
-                      ) : (
-                        <div className="flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-50/60 p-3 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
-                          <AlertCircle className="h-4 w-4 shrink-0" />
-                          <span>Unknown copy barcode. Verify spine label in catalog.</span>
-                        </div>
-                      )
-                    )}
-
-                    {copyCode.trim() && book && !queue.includes(copyCode.trim()) && (
-                      <Button onClick={addBook} size="sm" className="w-full rounded-xl shadow-primary-sm">
-                        Add book to checkout list
-                      </Button>
-                    )}
-                    {copyCode.trim() && queue.includes(copyCode.trim()) && (
-                      <p className="text-xs text-muted-foreground">Already in the checkout list.</p>
-                    )}
-
-                    {queue.length > 0 && (
-                      <div className="rounded-2xl border border-border/70 bg-card p-3 space-y-2">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Checkout list ({queue.length})
-                        </p>
-                        {queue.map((code) => {
-                          const b = bookFor(code);
-                          return (
-                            <div key={code} className="flex items-center gap-2.5">
-                              <Cover title={b?.title} size="sm" />
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate text-sm font-semibold text-foreground">{b?.title || code}</span>
-                                <span className="block font-mono text-[11px] text-muted-foreground">{code}</span>
-                              </span>
-                              <button type="button" onClick={() => removeBook(code)} className="text-xs text-primary underline hover:text-primary-hover">
-                                Remove
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Viewfinder Console */}
-                {step < 2 && (
-                  <div className="overflow-hidden rounded-2xl border border-border/80 bg-muted/20">
-                    {!cam.active ? (
-                      <div className="flex flex-col items-center justify-center p-8 text-center">
-                        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary mb-3">
-                          <Camera className="h-7 w-7" />
-                        </div>
-                        <p className="text-sm font-bold text-foreground">
-                          Optical Sensor Ready
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1 max-w-xs">
-                          Align patron ID card or book barcode inside the viewfinder window.
-                        </p>
-                        <Button
-                          onClick={() => cam.start(setForStep)}
-                          size="sm"
-                          className="mt-4 rounded-xl shadow-primary-sm"
-                        >
-                          <Camera className="mr-2 h-4 w-4" />
-                          Activate Scanner Camera
-                        </Button>
+                        <Badge variant="success" statusDot>Verified</Badge>
                       </div>
                     ) : (
-                      <div className="relative aspect-[4/3] w-full bg-black overflow-hidden flex items-center justify-center">
-                        <video ref={cam.v} className="h-full w-full object-cover" />
-                        {/* Target Crosshair Corners */}
-                        <div className="absolute inset-8 pointer-events-none">
-                          <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-primary rounded-tl transition-all animate-pulse" />
-                          <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-primary rounded-tr transition-all animate-pulse" />
-                          <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-primary rounded-bl transition-all animate-pulse" />
-                          <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-primary rounded-br transition-all animate-pulse" />
-                          <div className="absolute left-0 right-0 h-0.5 bg-primary/90 shadow-[0_0_12px_hsl(var(--primary))] animate-laser-scan" />
-                        </div>
+                      <Notice>Unregistered patron code. Check the barcode on the membership pass.</Notice>
+                    )
+                  )}
+                </div>
+              )}
 
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={cam.stop}
-                          className="absolute bottom-3 right-3 rounded-xl bg-black/60 text-white backdrop-blur-sm hover:bg-black/80"
-                        >
-                          <CameraOff className="mr-1.5 h-3.5 w-3.5" />
-                          Stop Camera
-                        </Button>
-                      </div>
-                    )}
-                    <canvas ref={cam.c} hidden />
-                    {cam.denied && (
-                      <div className="p-3 text-xs text-muted-foreground text-center border-t border-border/50">
-                        Camera access unavailable or denied. Type barcode numbers manually.
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Step 2 Authorization Console */}
-                {step === 2 && (
-                  <div className="space-y-4">
-                    <div className="rounded-2xl border border-border/70 bg-card p-4 space-y-3">
-                      <div className="flex items-center justify-between pb-2 border-b border-border/50">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Borrower Identification
-                        </span>
-                        <Badge variant="neutral">{patron?.role || 'Member'}</Badge>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-sm">
-                          {(patron?.name || 'P')[0]}
-                        </span>
-                        <div>
-                          <p className="text-sm font-bold text-foreground">{patron?.name || '—'}</p>
-                          <p className="text-xs font-mono text-muted-foreground">{patronCode}</p>
-                        </div>
-                      </div>
+              {step === 1 && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 rounded-sm border border-line bg-canvas px-3 py-2 text-xs">
+                    <span className="text-muted-foreground">Assigned borrower</span>
+                    <div className="flex items-center gap-2 font-semibold text-ink">
+                      <span className="truncate">{patron?.name || patronCode}</span>
+                      <button type="button" onClick={() => { cam.stop(); setStep(0); }} className="text-xs font-semibold text-accent underline underline-offset-2">
+                        Change
+                      </button>
                     </div>
+                  </div>
 
-                    <div className="rounded-2xl border border-border/70 bg-card p-4 space-y-3">
-                      <div className="flex items-center justify-between pb-2 border-b border-border/50">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Book Copies ({queue.length})
-                        </span>
+                  <div className="space-y-1.5">
+                    <label htmlFor="scan-copy" className="text-xs font-semibold text-ink">Book accession / barcode</label>
+                    <div className="relative">
+                      <Input
+                        id="scan-copy"
+                        className="pl-9 font-mono text-sm"
+                        value={copyCode}
+                        onChange={(e) => setC(e.target.value)}
+                        placeholder="e.g. B-COPY-001"
+                        onKeyDown={(e) => { if (e.key === 'Enter' && copyCode.trim()) addBook(); }}
+                      />
+                      <BookOpen className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">Accession labels use the B-COPY-### format printed on every spine.</p>
+                  </div>
+
+                  {copyCode.trim() && (
+                    book ? (
+                      <div className="flex items-center justify-between gap-3 rounded-sm border border-line bg-canvas p-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <SpineCover title={book.title} genre={book.genre} size="sm" />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-ink">{book.title}</p>
+                            <p className="truncate text-xs text-muted-foreground">{book.author} · {book.genre}</p>
+                          </div>
+                        </div>
+                        <Badge variant={book.status === 'Available' ? 'success' : 'warning'} statusDot>{book.status}</Badge>
                       </div>
+                    ) : (
+                      <Notice>Unknown copy barcode. Verify the spine label against the catalog.</Notice>
+                    )
+                  )}
+
+                  {copyCode.trim() && book && !queue.includes(copyCode.trim()) && (
+                    <Button variant="outline" onClick={addBook} className="w-full">
+                      <BookOpen className="size-4 text-accent" />
+                      Add book to checkout list
+                    </Button>
+                  )}
+                  {copyCode.trim() && queue.includes(copyCode.trim()) && (
+                    <p className="text-xs text-muted-foreground">This copy is already in the checkout list.</p>
+                  )}
+
+                  {queue.length > 0 && (
+                    <div className="space-y-2 rounded-sm border border-line bg-canvas p-3">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Checkout list ({queue.length})
+                      </p>
                       {queue.map((code) => {
                         const b = bookFor(code);
                         return (
-                          <div key={code} className="flex items-center gap-3">
-                            <Cover title={b?.title} size="md" />
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-bold text-foreground truncate">{b?.title || '—'}</p>
-                              <p className="text-xs text-muted-foreground">{b?.author || ''} · <span className="font-mono">{code}</span></p>
-                            </div>
-                            <Badge variant={b?.status === 'Available' ? 'success' : 'default'} >
-                              {b?.status || 'Unknown'}
-                            </Badge>
+                          <div key={code} className="flex items-center gap-2.5 border-t border-line/70 pt-2 first:border-0 first:pt-0">
+                            <SpineCover title={b?.title} genre={b?.genre} size="sm" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-ink">{b?.title || code}</span>
+                              <span className="block font-mono text-[11px] text-muted-foreground">{code}</span>
+                            </span>
+                            <button type="button" onClick={() => removeBook(code)} className="text-xs font-semibold text-accent underline underline-offset-2">
+                              Remove
+                            </button>
                           </div>
                         );
                       })}
                     </div>
+                  )}
+                </div>
+              )}
 
-                    <div className="flex items-center gap-3 pt-2">
+              {/* Viewfinder: ember ground, copper brackets, reduced-motion-aware laser. */}
+              {step < 2 && (
+                <div className="overflow-hidden rounded-sm border border-line bg-canvas">
+                  {!cam.active ? (
+                    <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+                      <div className="flex size-14 items-center justify-center rounded-md border border-line bg-accent-soft text-accent">
+                        <Camera className="size-7 stroke-[1.7]" />
+                      </div>
+                      <p className="mt-3 text-sm font-bold text-ink">Optical sensor ready</p>
+                      <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
+                        Align a patron ID or book barcode inside the bracket window, or type the code manually above.
+                      </p>
+                      <Button onClick={() => cam.start(setForStep)} className="mt-4">
+                        <Camera className="size-4" />
+                        Activate camera
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#15110C]">
+                      <video ref={cam.v} className="h-full w-full object-cover" />
+                      <div className="pointer-events-none absolute inset-8">
+                        <span className="absolute left-0 top-0 h-7 w-7 rounded-tl-sm border-l-2 border-t-2 border-[#D99A4B]" />
+                        <span className="absolute right-0 top-0 h-7 w-7 rounded-tr-sm border-r-2 border-t-2 border-[#D99A4B]" />
+                        <span className="absolute bottom-0 left-0 h-7 w-7 rounded-bl-sm border-b-2 border-l-2 border-[#D99A4B]" />
+                        <span className="absolute bottom-0 right-0 h-7 w-7 rounded-br-sm border-b-2 border-r-2 border-[#D99A4B]" />
+                        {!reduced && (
+                          <span className="animate-laser-scan absolute inset-x-0 h-0.5 bg-[#C07A2C] shadow-[0_0_12px_#C07A2C]" />
+                        )}
+                      </div>
+                      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-[#15110C]/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#D99A4B]">
+                        <span>{step === 0 ? 'Patron pass' : 'Copy barcode'} · scanning</span>
+                        <span className="flex items-center gap-1.5"><span className="live-dot" aria-hidden="true" /> Live</span>
+                      </div>
                       <Button
                         variant="secondary"
-                        onClick={() => act('return')}
-                        disabled={busy || queue.length === 0}
-                        className="flex-1 rounded-xl"
+                        size="sm"
+                        onClick={cam.stop}
+                        className="absolute bottom-3 right-3 bg-[#15110C]/85 text-[#F6F3EE] hover:bg-[#15110C]"
                       >
-                        <RotateCcw className="mr-2 h-4 w-4" />
-                        Process Return{queue.length > 1 ? ` (${queue.length})` : ''}
-                      </Button>
-                      <Button
-                        onClick={() => act('checkout')}
-                        disabled={busy || queue.length === 0}
-                        className="flex-1 rounded-xl shadow-primary-sm"
-                      >
-                        <CheckCircle2 className="mr-2 h-4 w-4" />
-                        {busy ? 'Authorizing…' : `Complete Checkout${queue.length > 1 ? ` (${queue.length})` : ''}`}
+                        <CameraOff className="size-3.5" />
+                        Stop camera
                       </Button>
                     </div>
-                  </div>
-                )}
+                  )}
+                  <canvas ref={cam.c} hidden />
+                  {cam.denied && (
+                    <Notice tone="warning">
+                      Camera access is unavailable or was declined. Enter the patron or copy code manually — scanning is optional.
+                    </Notice>
+                  )}
+                </div>
+              )}
 
-                {/* Continue button for steps 0 and 1 */}
-                {step < 2 && (
-                  <div className="flex justify-end pt-2">
-                    <Button
-                      onClick={next}
-                      disabled={step === 0 ? !patronCode.trim() : queue.length === 0}
-                      className="rounded-xl shadow-primary-sm"
-                    >
-                      Continue
-                      <ArrowRight className="ml-2 h-4 w-4" />
+              {/* Step 3: authorization */}
+              {step === 2 && (
+                <div className="space-y-4">
+                  <div className="space-y-3 rounded-sm border border-line bg-canvas p-4">
+                    <div className="flex items-center justify-between border-b border-line pb-2">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Borrower identification</span>
+                      <Badge variant="neutral">{patron?.role || 'Member'}</Badge>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="flex size-10 items-center justify-center rounded-sm bg-accent-soft font-bold text-accent">
+                        {(patron?.name || 'P')[0]}
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold text-ink">{patron?.name || '—'}</p>
+                        <p className="font-mono text-xs text-muted-foreground">{patronCode}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 rounded-sm border border-line bg-canvas p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Book copies ({queue.length})</p>
+                    {queue.map((code) => {
+                      const b = bookFor(code);
+                      return (
+                        <div key={code} className="flex items-center gap-3 border-t border-line/70 pt-3 first:border-0 first:pt-0">
+                          <SpineCover title={b?.title} genre={b?.genre} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold text-ink">{b?.title || '—'}</p>
+                            <p className="truncate text-xs text-muted-foreground">{b?.author || ''} · <span className="font-mono">{code}</span></p>
+                          </div>
+                          <Badge variant={b?.status === 'Available' ? 'success' : 'warning'} statusDot>{b?.status || 'Unknown'}</Badge>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-1">
+                    <Button variant="outline" onClick={() => act('return')} disabled={busy || queue.length === 0} className="flex-1">
+                      <RotateCcw className="size-4" />
+                      Process return{queue.length > 1 ? ` (${queue.length})` : ''}
+                    </Button>
+                    <Button onClick={() => act('checkout')} disabled={busy || queue.length === 0} className="flex-1">
+                      <CheckCircle2 className="size-4" />
+                      {busy ? 'Authorizing…' : `Complete checkout${queue.length > 1 ? ` (${queue.length})` : ''}`}
                     </Button>
                   </div>
-                )}
-              </div>
-            )}
-
-            {/* Output Transaction Confirmation Receipt */}
-            {out && (
-              <div className="space-y-5 animate-in fade-in zoom-in-95 duration-200">
-                <div className="flex items-center justify-between rounded-2xl border border-emerald-500/40 bg-emerald-50 p-4 dark:bg-emerald-950/30">
-                  <div className="flex items-center gap-3">
-                    <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
-                    <div>
-                      <h4 className="text-base font-bold text-foreground">
-                        {out.action === 'return' ? 'Book Return Confirmed' : 'Checkout Authorized'}
-                      </h4>
-                      <p className="text-xs text-muted-foreground">
-                        {okItems.length} of {out.items.length} succeeded · {new Date().toLocaleTimeString()}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge variant="success" >Success</Badge>
                 </div>
+              )}
 
-                <div className="rounded-2xl border border-border/70 bg-card p-4 space-y-2 text-sm">
-                  <div className="flex justify-between py-1.5 border-b border-border/40">
-                    <span className="text-muted-foreground text-xs">Patron Name</span>
-                    <span className="font-semibold text-foreground">{patron?.name || patronCode}</span>
-                  </div>
-                  {out.items.map((it) => {
-                    const b = bookFor(it.copyCode);
-                    return (
-                      <div key={it.copyCode} className="flex items-center justify-between gap-2 py-1.5 border-b border-border/40 last:border-0">
-                        <span className="min-w-0">
-                          <span className="block truncate font-semibold text-foreground">{b?.title || it.copyCode}</span>
-                          <span className="block font-mono text-[11px] text-muted-foreground">{it.copyCode}{it.ok ? ` · due ${fmtDue(it.loan)}` : ''}</span>
-                          {!it.ok && <span className="block text-xs text-destructive">{it.error}</span>}
-                        </span>
-                        {it.ok
-                          ? <Badge variant="success">Done</Badge>
-                          : <Badge variant="destructive">Failed</Badge>}
-                      </div>
-                    );
-                  })}
+              {step < 2 && (
+                <div className="flex justify-end border-t border-line pt-4">
+                  <Button onClick={next} disabled={step === 0 ? !patronCode.trim() : queue.length === 0}>
+                    Continue
+                    <ArrowRight className="size-4" />
+                  </Button>
                 </div>
-
-                {firstRecs.length > 0 && (
+              )}
+            </div>
+          ) : (
+            /* Transaction receipt */
+            <div className="animate-fade-in space-y-5">
+              <div className="flex items-center justify-between gap-3 rounded-md border border-success/30 bg-success/10 p-4">
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 className="size-6 shrink-0 text-success" />
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                      Recommended for this Patron
+                    <h2 className="text-sm font-bold text-ink">
+                      {out.action === 'return' ? 'Book return confirmed' : 'Checkout authorized'}
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      {okItems.length} of {out.items.length} succeeded · {new Date().toLocaleTimeString()}
                     </p>
-                    <div className="flex flex-wrap gap-2">
-                      {firstRecs.map((r) => (
-                        <span
-                          key={r.id}
-                          className="flex items-center gap-2 rounded-full border border-border/80 bg-muted/40 py-1 pl-1.5 pr-3 text-xs font-medium text-foreground"
-                        >
-                          <Cover title={r.title} />
-                          {r.title}
-                        </span>
-                      ))}
-                    </div>
                   </div>
-                )}
-
-                <div className="flex items-center gap-3 pt-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => window.print()}
-                    className="flex-1 rounded-xl"
-                  >
-                    <Printer className="mr-2 h-4 w-4" />
-                    Print Receipt
-                  </Button>
-                  <Button
-                    onClick={restart}
-                    className="flex-1 rounded-xl shadow-primary-sm"
-                  >
-                    Scan Next Item
-                  </Button>
                 </div>
+                <Badge variant="success" statusDot>Success</Badge>
               </div>
-            )}
-          </div>
-        </div>
 
-        {/* Right Console: Dual Smart Dock & Shift Feed */}
+              <div className="space-y-2 rounded-sm border border-line bg-canvas p-4">
+                <div className="flex justify-between gap-3 border-b border-dashed border-line pb-3">
+                  <span className="text-xs text-muted-foreground">Patron name</span>
+                  <span className="text-sm font-semibold text-ink">{patron?.name || patronCode}</span>
+                </div>
+                {out.items.map((it) => {
+                  const b = bookFor(it.copyCode);
+                  return (
+                    <div key={it.copyCode} className="flex items-center justify-between gap-2 border-b border-dashed border-line py-2 last:border-0 last:pb-0">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-ink">{b?.title || it.copyCode}</span>
+                        <span className="block font-mono text-[11px] text-muted-foreground">
+                          {it.copyCode}{it.ok ? ` · due ${fmtDue(it.loan)}` : ''}
+                        </span>
+                        {!it.ok && <span className="block text-xs text-destructive">{it.error}</span>}
+                      </span>
+                      <Badge variant={it.ok ? 'success' : 'destructive'}>{it.ok ? 'Done' : 'Failed'}</Badge>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {firstRecs.length > 0 && (
+                <div className="space-y-2">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <Sparkles className="size-3.5 text-accent" />
+                    Recommended for this patron
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {firstRecs.map((r) => (
+                      <span key={r.id} className="inline-flex items-center gap-2 rounded-sm border border-line bg-canvas py-1 pl-1.5 pr-3 text-xs font-medium text-ink">
+                        <SpineCover title={r.title} genre={r.genre} size="sm" className="h-6 w-5 text-[8px]" />
+                        {r.title}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3 border-t border-line pt-4">
+                <Button variant="outline" onClick={() => window.print()} className="flex-1">
+                  <Printer className="size-4" />
+                  Print receipt
+                </Button>
+                <Button onClick={restart} className="flex-1">
+                  <QrCode className="size-4" />
+                  Scan next item
+                </Button>
+              </div>
+            </div>
+          )}
+        </Panel>
+
+        {/* Right: smart dock and shift feed */}
         <div className="space-y-6">
-          {/* Dual Smart Dock Card */}
-          <div className="rounded-3xl border border-border/70 bg-card p-6 shadow-card space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-border/50">
-              <h3 className="text-sm font-bold text-foreground">Circulation Smart Dock</h3>
-              <Layers className="h-4 w-4 text-muted-foreground" />
+          <Panel className="space-y-4">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <h2 className="text-sm font-bold text-ink">Circulation smart dock</h2>
+              <Layers className="size-4 text-muted-foreground" />
             </div>
 
-            <div className="space-y-4">
-              {/* Slot 1: Patron Dock */}
-              <div
-                className={`rounded-2xl border p-4 space-y-2 transition-all duration-200 ${
-                  patron
-                    ? 'border-emerald-500/50 bg-emerald-50/20 dark:bg-emerald-950/20 shadow-xs animate-in zoom-in-95 duration-150'
-                    : 'border-border/60 bg-muted/20'
-                }`}
-              >
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="font-semibold uppercase tracking-wider">Slot 1 · Patron Pass</span>
-                  {patron ? <Badge variant="success" >Active</Badge> : <Badge variant="neutral">Standby</Badge>}
+            <div className="space-y-3">
+              <div className={cn('space-y-2 rounded-sm border p-4', patron ? 'border-success/40 bg-success/10' : 'border-line bg-canvas/60')}>
+                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span>Slot 1 · Patron pass</span>
+                  <Badge variant={patron ? 'success' : 'neutral'} statusDot>{patron ? 'Active' : 'Standby'}</Badge>
                 </div>
                 {patron ? (
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold text-xs shadow-xs animate-in zoom-in-90 duration-150">
-                      {patron.name[0]}
-                    </span>
+                    <span className="flex size-10 items-center justify-center rounded-sm bg-accent text-xs font-bold text-accent-foreground">{patron.name[0]}</span>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-foreground truncate">{patron.name}</p>
-                      <p className="text-[11px] font-mono text-muted-foreground">{patron.code}</p>
+                      <p className="truncate text-xs font-bold text-ink">{patron.name}</p>
+                      <p className="font-mono text-[11px] text-muted-foreground">{patron.code}</p>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground italic">Waiting for patron QR scan…</p>
+                  <p className="text-xs italic text-muted-foreground">Waiting for a patron QR scan…</p>
                 )}
               </div>
 
-              {/* Slot 2: Book Copy Dock */}
-              <div
-                className={`rounded-2xl border p-4 space-y-2 transition-all duration-200 ${
-                  book
-                    ? 'border-blue-500/50 bg-blue-50/20 dark:bg-blue-950/20 shadow-xs animate-in zoom-in-95 duration-150'
-                    : 'border-border/60 bg-muted/20'
-                }`}
-              >
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="font-semibold uppercase tracking-wider">Slot 2 · Book Copy</span>
-                  {book ? <Badge variant="info" >Mounted</Badge> : <Badge variant="neutral">Standby</Badge>}
+              <div className={cn('space-y-2 rounded-sm border p-4', book ? 'border-info/40 bg-info/10' : 'border-line bg-canvas/60')}>
+                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span>Slot 2 · Book copy</span>
+                  <Badge variant={book ? 'info' : 'neutral'} statusDot>{book ? 'Mounted' : 'Standby'}</Badge>
                 </div>
                 {book ? (
                   <div className="flex items-center gap-3">
-                    <Cover title={book.title} size="md" />
+                    <SpineCover title={book.title} genre={book.genre} size="sm" />
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-foreground truncate">{book.title}</p>
-                      <p className="text-[11px] text-muted-foreground">{book.copyCode} · {book.genre}</p>
+                      <p className="truncate text-xs font-bold text-ink">{book.title}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">{book.copyCode} · {book.genre}</p>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground italic">Waiting for copy barcode scan…</p>
+                  <p className="text-xs italic text-muted-foreground">Waiting for a copy barcode scan…</p>
                 )}
               </div>
             </div>
-            <p className="border-t border-border/50 pt-3 text-xs text-muted-foreground">
-              Return deadline: <span className="font-mono font-bold text-primary">{policyDue}</span> · 7-day loans
+            <p className="border-t border-line pt-3 text-xs text-muted-foreground">
+              Return deadline: <span className="font-mono font-bold text-accent">{policyDue}</span> · 7-day loans
             </p>
-          </div>
+          </Panel>
 
-          {/* Shift Circulation Feed */}
-          <div className="rounded-3xl border border-border/70 bg-card p-6 shadow-card space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-border/50">
-              <h3 className="text-sm font-bold text-foreground">Shift Activity Feed</h3>
-              <Clock className="h-4 w-4 text-muted-foreground" />
+          <Panel className="space-y-3">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <h2 className="text-sm font-bold text-ink">Shift activity log</h2>
+              <Clock className="size-4 text-muted-foreground" />
             </div>
-
-            <div className="divide-y divide-border/40">
-              {dir.recent.length === 0 ? (
-                <p className="py-6 text-center text-xs text-muted-foreground">
-                  No activity processed this shift.
-                </p>
-              ) : (
-                dir.recent.map((l) => (
-                  <div key={l.id} className="py-3 first:pt-1 last:pb-1 flex items-center gap-3">
-                    <Cover title={l.title} size="sm" />
+            {dir.recent.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">No activity processed this shift.</p>
+            ) : (
+              <ul className="divide-y divide-line/70">
+                {dir.recent.map((l) => (
+                  <li key={l.id} className="flex items-center gap-3 py-3 first:pt-1 last:pb-1">
+                    <SpineCover title={l.title} genre={l.genre} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-foreground truncate">
-                        {l.title || l.copyCode}
-                      </p>
-                      <p className="text-[11px] font-mono text-muted-foreground">
-                        {l.patronCode}
-                      </p>
+                      <p className="truncate text-xs font-semibold text-ink">{l.title || l.copyCode}</p>
+                      <p className="font-mono text-[11px] text-muted-foreground">{l.patronCode}</p>
                     </div>
-                    {l.returnAt ? (
-                      <Badge variant="success" className="text-[10px]" >Returned</Badge>
-                    ) : (
-                      <Badge variant="default" className="text-[10px]" >Loan</Badge>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+                    <Badge variant={l.returnAt ? 'success' : 'default'} className="text-[10px]">
+                      {l.returnAt ? 'Returned' : 'Loan'}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
         </div>
       </div>
     </div>

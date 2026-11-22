@@ -5,21 +5,16 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
-  Copy,
-  ExternalLink,
   Minus,
   Plus,
-  PlusCircle,
   Printer,
   QrCode,
-  Sparkles,
-  Tag,
 } from 'lucide-react';
 import { api, API_BASE } from '../api.js';
-import { Cover, fileToCoverDataUrl } from '../cover.jsx';
+import { cn } from '../lib/cn.js';
+import { fileToCoverDataUrl, hue, initials } from '../cover.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
-import { Card } from '../components/ui/card.jsx';
 import { Input } from '../components/ui/input.jsx';
 
 const SUGGESTED_GENRES = [
@@ -32,6 +27,33 @@ const SUGGESTED_GENRES = [
   'Biography',
   'General',
 ];
+
+/* Flat, genre-coloured spine used until a cover is uploaded. */
+function SpineCover({ title, genre, src, size = 'md' }) {
+  if (src) {
+    return <img src={src} alt="" className={cn('shrink-0 rounded-sm border border-line object-cover shadow-xs', size === 'lg' ? 'h-32 w-24' : 'h-20 w-14')} />;
+  }
+  const h = hue(genre || title);
+  const dims = size === 'lg' ? 'h-32 w-24 text-xl' : 'h-20 w-14 text-sm';
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('inline-flex shrink-0 overflow-hidden rounded-sm border border-line shadow-xs', dims)}
+      style={{ backgroundColor: `hsl(${h} 32% 30%)`, color: `hsl(${h} 55% 92%)` }}
+    >
+      <span className="w-1.5 shrink-0" style={{ backgroundColor: `hsl(${h} 58% 48%)` }} />
+      <span className="flex flex-1 items-center justify-center font-semibold">{initials(title)}</span>
+    </span>
+  );
+}
+
+function Panel({ className, children }) {
+  return (
+    <section className={cn('min-w-0 rounded-md border border-line bg-surface p-5 shadow-card sm:p-6', className)}>
+      {children}
+    </section>
+  );
+}
 
 export default function AddBook() {
   const navigate = useNavigate();
@@ -117,390 +139,259 @@ export default function AddBook() {
   };
 
   const resetForm = () => {
-    setFormData({
-      title: '',
-      author: '',
-      genre: '',
-      classification: '',
-      copies: 1,
-    });
+    setFormData({ title: '', author: '', genre: '', classification: '', copies: 1 });
     setError('');
     setResult(null);
     setCover(null);
   };
 
-  // Success view with QR labels
+  // Success view with labeled copies
   if (result) {
     return (
-      <div className="space-y-6">
-        {/* Banner */}
-        <div className="flex flex-col justify-between gap-4 rounded-3xl border border-emerald-500/30 bg-gradient-to-r from-card via-card to-emerald-500/5 p-6 shadow-card sm:flex-row sm:items-center">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="h-5 w-5" />
-              <span className="text-xs font-bold uppercase tracking-wider">
-                Registration Successful
-              </span>
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      <div className="space-y-6 text-ink">
+        <header className="flex flex-col justify-between gap-4 rounded-md border border-success/30 bg-surface p-5 shadow-card sm:flex-row sm:items-center sm:p-6">
+          <div className="space-y-1.5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-success">
+              <CheckCircle2 className="size-4" /> Registration successful
+            </p>
+            <h1 className="font-serif text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-[2rem]">
               Added “{result.book.title}”
             </h1>
-            <p className="text-xs text-muted-foreground">
-              By {result.book.author} · {result.copies.length}{' '}
-              {result.copies.length === 1 ? 'copy' : 'copies'} registered with unique QR codes
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              By {result.book.author} · {result.copies.length} {result.copies.length === 1 ? 'copy' : 'copies'} registered with unique QR codes
             </p>
           </div>
-
-          <div className="flex items-center gap-2.5">
-            <Button
-              variant="outline"
-              onClick={() => window.print()}
-              className="rounded-xl"
-            >
-              <Printer className="mr-2 h-4 w-4" />
-              Print Spine Labels
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => window.print()}>
+              <Printer className="size-4" /> Print spine labels
             </Button>
-            <Button
-              variant="outline"
-              onClick={resetForm}
-              className="rounded-xl"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Add Another Book
+            <Button variant="outline" onClick={resetForm}>
+              <Plus className="size-4" /> Add another
             </Button>
-            <Button
-              onClick={() => navigate('/catalog')}
-              className="rounded-xl shadow-primary-sm"
-            >
-              <BookOpen className="mr-2 h-4 w-4" />
-              View Catalog
+            <Button onClick={() => navigate('/catalog')}>
+              <BookOpen className="size-4" /> View catalog
             </Button>
           </div>
-        </div>
+        </header>
 
-        {/* Copy Barcode Labels Grid */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
-              Generated Accession Labels ({result.copies.length})
-            </h3>
-            <span className="text-xs text-muted-foreground">
-              Ready to print and adhere to inside covers or book spines
-            </span>
+        <Panel className="space-y-4">
+          <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
+            <div>
+              <h2 className="text-sm font-bold text-ink">Generated accession labels ({result.copies.length})</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">Print and adhere to the inside covers or spines of each copy.</p>
+            </div>
+            <Badge variant="success" statusDot>Ready to print</Badge>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {result.copies.map((copy) => (
-              <Card
-                key={copy.copyCode}
-                className="flex flex-col justify-between border-border/70 p-4 transition-all hover:shadow-card hover:border-primary/40"
-              >
+              <article key={copy.copyCode} className="card-hover space-y-3 rounded-sm border border-line bg-canvas p-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-white p-1 shadow-xs">
+                  <div className="flex size-20 shrink-0 items-center justify-center rounded-sm border border-line bg-white p-1 shadow-xs">
                     <img
-                      src={`${API_BASE}${copy.qrUrl}`}
+                      src={copy.qrUrl ? `${API_BASE}${copy.qrUrl}` : `${API_BASE}/api/qr/${copy.copyCode}`}
                       alt={`QR for ${copy.copyCode}`}
-                      className="h-full w-full object-contain"
+                      className="size-full object-contain"
                     />
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="font-mono text-sm font-bold text-foreground">
-                      {copy.copyCode}
-                    </span>
-                    <p className="truncate text-xs font-medium text-muted-foreground">
-                      {result.book.title}
-                    </p>
-                    <Badge variant="outline" className="mt-1 text-[10px]">
-                      {result.book.genre}
-                    </Badge>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="truncate font-mono text-sm font-bold text-ink">{copy.copyCode}</p>
+                    <p className="truncate text-xs text-muted-foreground">{result.book.title}</p>
+                    <Badge variant="outline" className="text-[10px]">{result.book.genre}</Badge>
                   </div>
                 </div>
-
-                <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2 text-[11px] text-muted-foreground font-mono">
+                <div className="flex items-center justify-between border-t border-line pt-2 font-mono text-[11px] text-muted-foreground">
                   <span>Status: Available</span>
                   <span>Cond: Good</span>
                 </div>
-              </Card>
+              </article>
             ))}
           </div>
-        </div>
+        </Panel>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-border/70 bg-gradient-to-r from-card via-card to-primary/5 p-6 shadow-card sm:flex-row sm:items-center">
-        <div>
-          <button
-            onClick={() => navigate('/catalog')}
-            className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Library Catalog
-          </button>
-          <div className="flex items-center gap-2">
-            <PlusCircle className="h-4 w-4 text-primary" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-              Accession & Catalog Intake
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Add New Book
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Register bibliographic details and automatically issue physical copy barcodes with QR codes
-          </p>
-        </div>
-      </div>
+    <div className="space-y-6 text-ink">
+      {/* Masthead — the page's single serif moment. */}
+      <header className="space-y-1.5 rounded-md border border-line bg-surface p-5 shadow-card sm:p-6">
+        <button type="button" onClick={() => navigate('/catalog')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-accent">
+          <ArrowLeft className="size-3.5" /> Back to library catalog
+        </button>
+        <p className="pt-1 text-xs font-semibold uppercase tracking-wider text-accent">Accession &amp; catalog intake</p>
+        <h1 className="font-serif text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-[2rem]">Add new book</h1>
+        <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+          Register bibliographic details and automatically issue a QR spine label for every physical copy.
+        </p>
+      </header>
 
-      {/* Main Form & Preview Grid */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Left 2 Cols: Form */}
-        <div className="lg:col-span-2">
-          <Card className="p-6">
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {error && (
-                <div
-                  className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-50 p-3.5 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"
-                  role="alert"
-                >
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {/* Title Input */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Book Title <span className="text-rose-500">*</span>
-                </label>
-                <Input
-                  required
-                  placeholder="e.g. Design Patterns: Elements of Reusable Object-Oriented Software"
-                  value={formData.title}
-                  onChange={(e) => updateField('title', e.target.value)}
-                  className="text-sm"
-                />
+      <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
+        {/* Form */}
+        <Panel>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {error && (
+              <div role="alert" className="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{error}</span>
               </div>
+            )}
 
-              {/* Author Input */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Author(s) <span className="text-rose-500">*</span>
-                </label>
-                <Input
-                  required
-                  placeholder="e.g. Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides"
-                  value={formData.author}
-                  onChange={(e) => updateField('author', e.target.value)}
-                  className="text-sm"
-                />
+            <div className="space-y-1.5">
+              <label htmlFor="book-title" className="text-xs font-semibold text-ink">Book title <span className="text-destructive">*</span></label>
+              <Input
+                id="book-title"
+                required
+                placeholder="e.g. Design Patterns: Elements of Reusable Object-Oriented Software"
+                value={formData.title}
+                onChange={(e) => updateField('title', e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="book-author" className="text-xs font-semibold text-ink">Author(s) <span className="text-destructive">*</span></label>
+              <Input
+                id="book-author"
+                required
+                placeholder="e.g. Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides"
+                value={formData.author}
+                onChange={(e) => updateField('author', e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="book-genre" className="text-xs font-semibold text-ink">Genre / category <span className="text-destructive">*</span></label>
+              <Input
+                id="book-genre"
+                required
+                placeholder="e.g. Computer Science"
+                value={formData.genre}
+                onChange={(e) => updateField('genre', e.target.value)}
+              />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[11px] text-muted-foreground">Quick pick:</span>
+                {SUGGESTED_GENRES.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => updateField('genre', g)}
+                    className={cn(
+                      'rounded-sm border px-2 py-0.5 text-xs transition-colors',
+                      formData.genre === g ? 'border-accent bg-accent-soft/60 font-semibold text-accent' : 'border-line bg-canvas text-muted-foreground hover:bg-accent-soft/40'
+                    )}
+                  >
+                    {g}
+                  </button>
+                ))}
               </div>
+            </div>
 
-              {/* Genre Input & Suggestions */}
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Genre / Category <span className="text-rose-500">*</span>
-                </label>
-                <Input
-                  required
-                  placeholder="e.g. Computer Science"
-                  value={formData.genre}
-                  onChange={(e) => updateField('genre', e.target.value)}
-                  className="text-sm"
-                />
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[11px] text-muted-foreground mr-1">Quick pick:</span>
-                  {SUGGESTED_GENRES.map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => updateField('genre', g)}
-                      className={`rounded-lg border px-2 py-0.5 text-xs transition-colors ${
-                        formData.genre === g
-                          ? 'border-primary bg-primary/10 font-semibold text-primary'
-                          : 'border-border/70 hover:bg-muted text-muted-foreground'
-                      }`}
-                    >
-                      {g}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Cover Upload (optional) */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Book Cover (Optional)
-                </label>
-                <div className="flex items-center gap-3">
-                  {cover ? (
-                    <img src={cover} alt="Cover preview" className="h-20 w-14 rounded-lg border border-border/70 object-cover shadow-xs" />
-                  ) : (
-                    <Cover title={formData.title || 'Book Title'} size="md" />
-                  )}
-                  <div className="flex-1">
-                    <Input
-                      type="file"
-                      accept="image/*"
-                      disabled={coverBusy}
-                      onChange={(e) => onCoverFile(e.target.files?.[0])}
-                      className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-primary/20"
-                    />
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {coverBusy ? 'Compressing image…' : 'JPG/PNG auto-compressed to fit. Leave empty for gradient cover.'}
-                    </p>
-                  </div>
-                  {cover && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => setCover(null)} className="rounded-xl shrink-0">
-                      Remove
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/* Shelf & Copies Grid */}
-              <div className="grid gap-4 sm:grid-cols-2">
-                {/* Shelf Classification */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Shelf / Classification (Optional)
-                  </label>
+            {/* Cover upload */}
+            <div className="space-y-1.5">
+              <label htmlFor="book-cover" className="text-xs font-semibold text-ink">Book cover (optional)</label>
+              <div className="flex flex-wrap items-center gap-3">
+                <SpineCover title={formData.title || 'Book Title'} genre={formData.genre} src={cover} />
+                <div className="min-w-[220px] flex-1">
                   <Input
-                    placeholder="e.g. QA76.64 .D47 1994"
-                    value={formData.classification}
-                    onChange={(e) => updateField('classification', e.target.value)}
-                    className="text-sm"
+                    id="book-cover"
+                    type="file"
+                    accept="image/*"
+                    disabled={coverBusy}
+                    onChange={(e) => onCoverFile(e.target.files?.[0])}
+                    className="file:mr-3 file:rounded-sm file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-accent hover:file:bg-accent-soft/70"
                   />
-                  <p className="text-[11px] text-muted-foreground">
-                    Dewey decimal or library call number
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {coverBusy ? 'Compressing image…' : 'JPG/PNG auto-compressed to fit. Leave empty for a generated color spine.'}
                   </p>
                 </div>
-
-                {/* Copies Stepper */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Physical Copies (1–50) <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => adjustCopies(-1)}
-                      disabled={Number(formData.copies) <= 1}
-                      className="h-10 w-10 p-0 rounded-xl"
-                    >
-                      <Minus className="h-4 w-4" />
-                    </Button>
-                    <Input
-                      type="number"
-                      min="1"
-                      max="50"
-                      required
-                      value={formData.copies}
-                      onChange={(e) => updateField('copies', e.target.value)}
-                      className="text-center font-mono text-base font-bold"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => adjustCopies(1)}
-                      disabled={Number(formData.copies) >= 50}
-                      className="h-10 w-10 p-0 rounded-xl"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Allocates sequential barcodes automatically
-                  </p>
-                </div>
+                {cover && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setCover(null)}>Remove</Button>
+                )}
               </div>
+            </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-border/60">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => navigate('/catalog')}
-                  className="rounded-xl"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={submitting}
-                  className="rounded-xl shadow-primary-sm"
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  {submitting ? 'Registering & Generating Labels…' : 'Add Book & Generate QR Codes'}
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </div>
-
-        {/* Right Col: Live Card Preview */}
-        <div>
-          <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Live Catalog Preview
-            </h3>
-            <Card className="p-5 space-y-4">
-              <div className="flex items-start gap-4">
-                <Cover
-                  title={formData.title || 'Book Title'}
-                  author={formData.author || 'Author Name'}
-                  size="md"
-                  src={cover}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label htmlFor="book-classification" className="text-xs font-semibold text-ink">Shelf / classification (optional)</label>
+                <Input
+                  id="book-classification"
+                  placeholder="e.g. QA76.64 .D47 1994"
+                  value={formData.classification}
+                  onChange={(e) => updateField('classification', e.target.value)}
                 />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <h4 className="font-bold text-sm text-foreground line-clamp-2">
-                    {formData.title || 'Untitled Book'}
-                  </h4>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {formData.author || 'Author Name'}
-                  </p>
-                  <Badge variant="outline" className="text-[10px] mt-1">
-                    {formData.genre || 'General'}
-                  </Badge>
-                  {formData.classification && (
-                    <p className="font-mono text-[10px] text-muted-foreground pt-1">
-                      Call: {formData.classification}
-                    </p>
-                  )}
-                </div>
+                <p className="text-[11px] text-muted-foreground">Dewey decimal or library call number</p>
               </div>
 
-              <div className="rounded-xl bg-muted/50 p-3 text-xs space-y-1 border border-border/50">
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Physical Copies:</span>
-                  <span className="font-mono font-bold text-foreground">
-                    {formData.copies || 1}
-                  </span>
+              <div className="space-y-1.5">
+                <label htmlFor="book-copies" className="text-xs font-semibold text-ink">Physical copies (1–50) <span className="text-destructive">*</span></label>
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="outline" size="icon" onClick={() => adjustCopies(-1)} disabled={Number(formData.copies) <= 1} aria-label="Remove one copy">
+                    <Minus className="size-4" />
+                  </Button>
+                  <Input
+                    id="book-copies"
+                    type="number"
+                    min="1"
+                    max="50"
+                    required
+                    value={formData.copies}
+                    onChange={(e) => updateField('copies', e.target.value)}
+                    className="text-center font-mono text-base font-bold"
+                  />
+                  <Button type="button" variant="outline" size="icon" onClick={() => adjustCopies(1)} disabled={Number(formData.copies) >= 50} aria-label="Add one copy">
+                    <Plus className="size-4" />
+                  </Button>
                 </div>
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Initial Condition:</span>
-                  <span className="font-semibold text-emerald-600">Good</span>
-                </div>
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Initial Status:</span>
-                  <span className="font-semibold text-blue-600">Available</span>
-                </div>
+                <p className="text-[11px] text-muted-foreground">Allocates sequential accession codes automatically</p>
               </div>
+            </div>
 
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <QrCode className="h-4 w-4 text-primary shrink-0" />
-                <span>
-                  {formData.copies || 1} accession barcode labels will be minted on submission.
-                </span>
+            <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
+              <Button type="button" variant="outline" onClick={() => navigate('/catalog')}>Cancel</Button>
+              <Button type="submit" disabled={submitting}>
+                <Plus className="size-4" />
+                {submitting ? 'Registering & generating labels…' : 'Add book & generate QR codes'}
+              </Button>
+            </div>
+          </form>
+        </Panel>
+
+        {/* Live preview */}
+        <div className="space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Live catalog preview</p>
+          <Panel className="space-y-4">
+            <div className="flex items-start gap-4">
+              <SpineCover title={formData.title || 'Book Title'} genre={formData.genre} src={cover} />
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="line-clamp-2 text-sm font-bold text-ink">{formData.title || 'Untitled book'}</p>
+                <p className="truncate text-xs text-muted-foreground">{formData.author || 'Author name'}</p>
+                <Badge variant="outline" className="text-[10px]">{formData.genre || 'General'}</Badge>
+                {formData.classification && (
+                  <p className="pt-1 font-mono text-[10px] text-muted-foreground">Call: {formData.classification}</p>
+                )}
               </div>
-            </Card>
-          </div>
+            </div>
+
+            <div className="space-y-1 rounded-sm border border-line bg-canvas p-3 text-xs">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Physical copies</span>
+                <span className="font-mono font-bold text-ink">{formData.copies || 1}</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Initial condition</span>
+                <span className="font-semibold text-success">Good</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Initial status</span>
+                <span className="font-semibold text-info">Available</span>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2 text-xs text-muted-foreground">
+              <QrCode className="mt-0.5 size-4 shrink-0 text-accent" />
+              <span>{formData.copies || 1} accession barcode labels will be minted on submission.</span>
+            </div>
+          </Panel>
         </div>
       </div>
     </div>

@@ -8,6 +8,10 @@ const css = read('../src/index.css');
 const tailwindConfig = read('../tailwind.config.js');
 const login = read('../src/pages/Login.jsx');
 const desk = read('../src/pages/Desk.jsx');
+const scan = read('../src/pages/Scan.jsx');
+const catalog = read('../src/pages/Catalog.jsx');
+const bookDetail = read('../src/pages/BookDetail.jsx');
+const addBook = read('../src/pages/AddBook.jsx');
 
 const layoutFiles = ['Layout.jsx', 'Navbar.jsx', 'Sidebar.jsx'];
 const layouts = layoutFiles
@@ -40,6 +44,18 @@ const checks = [
   ['pages/Desk.jsx: MetricCard (KPI strip preserved)', desk.includes('MetricCard')],
   ['pages/Desk.jsx: Skeleton (loading suites preserved)', desk.includes('Skeleton')],
 ];
+
+// Scan + catalog + book pages rebuild (Task 4): civic typography plus preserved behaviors.
+for (const token of ['font-serif', 'getUserMedia', 'jsQR', 'B-COPY', '/api/circulation']) {
+  checks.push([`pages/Scan.jsx: ${token}`, scan.includes(token)]);
+}
+for (const token of ['font-serif', 'catalog_view', 'Skeleton']) {
+  checks.push([`pages/Catalog.jsx: ${token}`, catalog.includes(token)]);
+}
+for (const token of ['font-serif', '/api/qr/']) {
+  checks.push([`pages/BookDetail.jsx: ${token}`, bookDetail.includes(token)]);
+  checks.push([`pages/AddBook.jsx: ${token}`, addBook.includes(token)]);
+}
 
 const failed = checks.filter(([, passed]) => !passed);
 for (const [label, passed] of checks) {
