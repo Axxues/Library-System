@@ -23,10 +23,11 @@ class TrainTest(unittest.TestCase):
     def test_exact_schema_keys_and_values(self):
         m = train(_sample(), factors=4)
         self.assertEqual(set(m), {
-            'version', 'trainedAt', 'factors', 'userIds', 'itemIds',
+            'version', 'synthetic', 'trainedAt', 'factors', 'userIds', 'itemIds',
             'userVectors', 'itemVectors', 'metadata', 'popularity',
         })
         self.assertEqual(m['version'], ARTIFACT_VERSION)
+        self.assertIs(m['synthetic'], False)
         self.assertEqual(m['factors'], 4)
         self.assertEqual(m['userIds'], [1, 2])
         self.assertEqual(m['itemIds'], [1, 2])
@@ -106,6 +107,21 @@ class ArtifactWriteTest(unittest.TestCase):
             model = json.loads(target.read_text(encoding='utf-8'))
             self.assertEqual(model['factors'], 3)
             self.assertEqual(len(model['userVectors'][0]), 3)
+
+    def test_main_labels_synthetic_artifacts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'demo-loans.json'
+            source.write_text(json.dumps(_sample()), encoding='utf-8')
+            target = Path(tmp) / 'artifacts' / 'model.json'
+            main(['--input', str(source), '--output', str(target), '--factors', '2'])
+            self.assertIs(json.loads(target.read_text(encoding='utf-8'))['synthetic'], True)
+            # An explicit --real override prevents a demo filename from
+            # labelling a real-trained artifact unusable.
+            main(['--input', str(source), '--output', str(target), '--factors', '2', '--real'])
+            self.assertIs(json.loads(target.read_text(encoding='utf-8'))['synthetic'], False)
+
+    def test_train_carries_synthetic_flag(self):
+        self.assertIs(train(_sample(), factors=2, synthetic=True)['synthetic'], True)
 
 
 def _sample():

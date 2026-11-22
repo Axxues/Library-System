@@ -142,8 +142,8 @@ git commit -m "test: add deterministic demo loan fixture"
 
 - [ ] **Step 1: Install training dependencies**
 
-Run: `python -m pip install implicit numpy scipy`
-Expected: installs `implicit` ≥0.7.3, `numpy`, `scipy`.
+Run: `python -m pip install -r ml/requirements.txt`
+Expected: installs `implicit` ≥0.7.3, `numpy`, `scipy` and `threadpoolctl` (imported by `train.py`).
 
 - [ ] **Step 2: Write the failing test**
 
@@ -321,4 +321,37 @@ Expected: PASS; report printed with a clear "synthetic data — not thesis resul
 ```bash
 git add ml/evaluate.py ml/test_evaluate.py
 git commit -m "test: add offline recommender evaluation"
+```
+
+## Operating: retraining the production artifact
+
+The committed `ml/artifacts/model.json` is trained on fabricated demo loans and
+carries `"synthetic": true`. `loadModel()` rejects it, so the API serves the
+baseline recommender until a real-trained artifact is generated. Do not remove
+that flag from a demo artifact: its patron/book ids collide with live ids.
+
+From the repository root, with MariaDB running and `.env` configured:
+
+```bash
+# 1. Install the offline training dependencies (includes threadpoolctl).
+python -m pip install -r ml/requirements.txt
+
+# 2. Export real loans from the seeded database into ml/data/training.json.
+node server/export-training-data.js
+
+# 3. Train and atomically replace the production artifact (unflagged = real).
+python ml/train.py --input ml/data/training.json --output ml/artifacts/model.json
+
+# 4. Restart the API so its startup-time loadModel() picks up the new artifact.
+node server/index.js
+
+# Optional pipeline check (no thesis claim until real loan history exists).
+python ml/evaluate.py --input ml/data/training.json
+```
+
+Demo/pipeline verification only; the produced artifact is rejected at runtime:
+
+```bash
+python ml/train.py --input ml/data/demo-loans.json --synthetic --output ml/artifacts/demo-model.json
+python ml/evaluate.py --input ml/data/demo-loans.json --synthetic
 ```

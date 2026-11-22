@@ -5,8 +5,10 @@ Consumes the training JSON shape exported by server/ml-training-data.js:
     books:   [{id, author, genre, title}]
     loans:   [{patronId, bookId, checkoutAt}]
 
-Writes a versioned artifact keyed by the original patron/book ids. Training is
-an offline step only: production never starts Python or imports this module.
+Writes a versioned artifact keyed by the original patron/book ids. The
+``synthetic`` flag marks demo-trained artifacts so the Node loader refuses to
+use fabricated ids in production. Training is an offline step only: production
+never starts Python or imports this module.
 """
 
 import argparse
@@ -34,8 +36,12 @@ DEFAULT_INPUT_PATH = BASE_DIR / "data" / "training.json"
 DEFAULT_ARTIFACT_PATH = BASE_DIR / "artifacts" / "model.json"
 
 
-def train(data, factors=DEFAULT_FACTORS):
-    """Fit ALS on loan counts and return the artifact dict (no I/O)."""
+def train(data, factors=DEFAULT_FACTORS, synthetic=False):
+    """Fit ALS on loan counts and return the artifact dict (no I/O).
+
+    ``synthetic`` is carried into the artifact so demo-trained models can be
+    rejected by the production loader regardless of their filename.
+    """
     patrons = data.get("patrons", [])
     books = data.get("books", [])
     user_ids = sorted({p["id"] for p in patrons})
@@ -103,6 +109,7 @@ def train(data, factors=DEFAULT_FACTORS):
 
     return {
         "version": ARTIFACT_VERSION,
+        "synthetic": bool(synthetic),
         "trainedAt": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "factors": int(factors),
         "userIds": user_ids,
@@ -143,17 +150,24 @@ def main(argv=None):
                         help="artifact destination (default: ml/artifacts/model.json)")
     parser.add_argument("--factors", type=int, default=DEFAULT_FACTORS,
                         help="latent factor count (default: 32)")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--synthetic", dest="synthetic", action="store_true", default=None,
+                        help="label the artifact synthetic (production loader rejects it)")
+    source.add_argument("--real", dest="synthetic", action="store_false",
+                        help="label the artifact real-trained (overrides demo filename detection)")
     args = parser.parse_args(argv)
 
+    synthetic = args.synthetic if args.synthetic is not None else args.input.name == "demo-loans.json"
     data = json.loads(args.input.read_text(encoding="utf-8"))
-    model = train(data, factors=args.factors)
+    model = train(data, factors=args.factors, synthetic=synthetic)
     path = write_artifact(model, args.output)
     print(
         f"Wrote {path}: {len(model['userIds'])} users, {len(model['itemIds'])} items, "
         f"factors={model['factors']}"
     )
-    if args.input.name == "demo-loans.json":
-        print("NOTE: synthetic demo data - pipeline verification only, not thesis results.")
+    if model["synthetic"]:
+        print("NOTE: synthetic demo data - pipeline verification only, not thesis results. "
+              "The production server will ignore this artifact and use baseline recommendations.")
     return model
 
 

@@ -1,0 +1,6 @@
+# Offline ML trainer/evaluator dependencies (production serving is Node-only).
+# Install with: python -m pip install -r ml/requirements.txt
+implicit>=0.7.3
+numpy
+scipy
+threadpoolctl

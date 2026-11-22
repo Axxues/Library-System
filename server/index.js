@@ -11,6 +11,17 @@ const { recommendWithModel, loadModel } = require('./ml-recommender');
 // Read the artifact once at startup. Production never starts Python, and a
 // missing/corrupt artifact yields null so recommendWithModel uses the baseline.
 const model = loadModel();
+// Only explicit application errors are safe to show. Unexpected error strings
+// (SQL, driver or stack detail) are logged here and returned generically.
+const PUBLIC_ERRORS = new Set([
+  'unknown or inactive patron', 'unknown book copy', 'copy already borrowed',
+  'no active loan for this pair', 'unknown patron', 'copy code collision',
+]);
+function publicError(e) {
+  if (PUBLIC_ERRORS.has(e?.message)) return e.message;
+  console.error('unexpected request error:', e);
+  return 'request failed';
+}
 const app = express();
 app.use(cors()); app.use(express.json({ limit: '1mb' })); // ponytail: covers send ~150KB base64 bodies; default 100KB would 413 them
 const auth = (req, res, next) => {
@@ -78,11 +89,17 @@ app.patch('/api/copies/:code/condition', auth, async (req, res) => {
   const cleanNote = typeof note === 'string' && note.trim() ? note.trim() : null;
   if (cleanNote && cleanNote.length > 500) return res.status(400).json({ error: 'note must be 500 characters or less' });
   const pool = await getPool();
-  // Check existence first: MySQL affectedRows counts changed rows, so a no-op
-  // update must still succeed rather than being mistaken for an unknown code.
-  const [existing] = await pool.query('SELECT id FROM BookCopies WHERE copyCode=?', [req.params.code]);
-  if (existing.length === 0) return res.status(404).json({ error: 'unknown copy code' });
-  await pool.query('UPDATE BookCopies SET `condition`=?, conditionNote=? WHERE copyCode=?', [condition, cleanNote, req.params.code]);
+  // One conditional UPDATE replaces check-then-act: affectedRows counts changed
+  // rows, so zero means unknown code or an exact no-op. Only that ambiguous
+  // case needs a read to decide between 404 and a successful no-op response.
+  const [r] = await pool.query(
+    'UPDATE BookCopies SET `condition`=?, conditionNote=? WHERE copyCode=? AND (`condition` <> ? OR NOT (`conditionNote` <=> ?))',
+    [condition, cleanNote, req.params.code, condition, cleanNote]
+  );
+  if (r.affectedRows === 0) {
+    const [existing] = await pool.query('SELECT id FROM BookCopies WHERE copyCode=?', [req.params.code]);
+    if (existing.length === 0) return res.status(404).json({ error: 'unknown copy code' });
+  }
   res.json({ copyCode: req.params.code, condition, note: cleanNote });
 });
 app.get('/api/patrons', auth, async (req, res) => {
@@ -204,7 +221,7 @@ app.post('/api/circulation', auth, async (req, res) => {
     await tx.conn.query('INSERT INTO Logs (action, detail, ms) VALUES (?,?,?)', [action, `${patronCode}/${copyCode}`, ms]);
     await tx.commit();
     res.json({ loan, recommendations: recs, ms, condition: cp.condition });
-  } catch (e) { try { await tx.rollback(); } catch {} res.status(400).json({ error: e.message }); }
+  } catch (e) { try { await tx.rollback(); } catch {} res.status(400).json({ error: publicError(e) }); }
   finally { tx.release(); }
 });
 app.get('/api/patrons/:code/recommendations', async (req, res) => {
@@ -219,7 +236,7 @@ app.get('/api/patrons/:code/recommendations', async (req, res) => {
     const [loans] = await tx.conn.query('SELECT l.*, c.copyCode, b.title FROM Loans l JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId WHERE l.patronId=? AND l.returnAt IS NULL', [p.id]);
     await tx.commit();
     res.json({ patron: { code: p.code, name: p.name }, activeLoans: loans, recommendations: recs });
-  } catch (e) { try { await tx.rollback(); } catch {} res.status(404).json({ error: e.message }); }
+  } catch (e) { try { await tx.rollback(); } catch {} res.status(404).json({ error: publicError(e) }); }
   finally { tx.release(); }
 });
 const PROFILE_COLS = 'id, username, role, firstName, middleName, lastName, dob, email, phone, addrStreet, addrBarangay, addrCity, addrProvince, addrPostal, avatar, totpEnabled, accent';

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { getPool } = require('../server/db');
+const { getPool, getTransaction } = require('../server/db');
 
 test.after(async () => {
   await getPool().end();
@@ -9,6 +9,16 @@ test.after(async () => {
 test('pool connects', async () => {
   const [rows] = await (await getPool()).query('SELECT 1 AS ok');
   assert.strictEqual(rows[0].ok, 1);
+});
+
+test('failed beginTransaction releases its connection', async () => {
+  let released = 0;
+  const pool = { getConnection: async () => ({
+    beginTransaction: async () => { throw new Error('begin refused'); },
+    release: () => { released += 1; },
+  }) };
+  await assert.rejects(getTransaction(pool), /begin refused/);
+  assert.strictEqual(released, 1);
 });
 
 test('effective columns and defaults exist', async () => {

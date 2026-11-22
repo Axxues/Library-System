@@ -184,11 +184,12 @@ def _paired_ttest(ml_sessions, baseline_sessions, k_values):
     return result
 
 
-def evaluate(data, ratio=SPLIT_RATIO, *, synthetic=False, source=None, verbose=True):
+def evaluate(data, ratio=SPLIT_RATIO, *, synthetic=False, source=None, verbose=False):
     """Run the offline evaluation and return the nested metrics dictionary.
 
     ``report[rule][metric][k]`` are the ML scores (the shape the tests use);
     baselines, paired p-values and split metadata live under additional keys.
+    Printing is opt-in; the CLI enables it unless ``--quiet`` is passed.
     """
     loans = data.get("loans", [])
     train_loans, test_loans = split_temporal(loans, ratio)
@@ -329,13 +330,30 @@ def main(argv=None):
         "--ratio", type=float, default=SPLIT_RATIO,
         help="chronological train fraction (default: 0.8)",
     )
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
+        "--synthetic", dest="synthetic", action="store_true", default=None,
+        help="print the synthetic-data banner (default: infer from the input)",
+    )
+    source.add_argument(
+        "--real", dest="synthetic", action="store_false",
+        help="suppress the synthetic-data banner (overrides filename inference)",
+    )
+    parser.add_argument(
+        "--quiet", action="store_true",
+        help="do not print the report (evaluate() always returns it)",
+    )
     args = parser.parse_args(argv)
     data = json.loads(args.input.read_text(encoding="utf-8"))
-    evaluate(
+    synthetic = args.synthetic if args.synthetic is not None else bool(
+        data.get("synthetic", args.input.name == "demo-loans.json")
+    )
+    return evaluate(
         data,
         ratio=args.ratio,
-        synthetic=(args.input.name == "demo-loans.json"),
+        synthetic=synthetic,
         source=args.input.name,
+        verbose=not args.quiet,
     )
 
 

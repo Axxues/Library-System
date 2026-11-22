@@ -11,10 +11,19 @@ function vectorsAreFinite(vectors) {
   );
 }
 
-function loadModel(filePath = MODEL_PATH) {
+// Called once at startup. Each rejected synthetic artifact emits exactly one
+// warning; request-time scoring never logs because loadModel is not re-run.
+function loadModel(filePath = MODEL_PATH, { warn = true } = {}) {
   try {
     const model = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     if (!model || typeof model !== 'object' || Array.isArray(model)) return null;
+    // A synthetic (demo-trained) artifact has fabricated patron/book ids that
+    // collide with live ids. Treat it as unusable so the API serves baseline
+    // recommendations until a model trained on real loans replaces it.
+    if (model.synthetic === true) {
+      if (warn) console.warn('ML artifact is synthetic (pipeline verification only): using baseline recommendations until a model trained on real loans is generated.');
+      return null;
+    }
     if (!Array.isArray(model.userIds) || !Array.isArray(model.userVectors) ||
         model.userIds.length !== model.userVectors.length) return null;
     if (!Array.isArray(model.itemIds) || !Array.isArray(model.itemVectors) ||
@@ -73,26 +82,30 @@ function recommendWithModel({ patronId, scannedBookId, catalog, historyIds, mode
   const userVector = ui >= 0 ? model.userVectors?.[ui] : null;
   if (!Array.isArray(userVector)) return fallback();
 
-  const itemIndex = new Map((model.itemIds || []).map((id, i) => [id, i]));
-  const skip = new Set(historyIds || []);
-  if (scanned) skip.add(scanned.id);
+  // Artifact ids come from JSON (strings) while catalog ids come from MySQL
+  // (numbers). Normalise every lookup to a string so a numeric catalog id and
+  // its string form cannot silently score as different books.
+  const idKey = (id) => String(id);
+  const itemIndex = new Map((model.itemIds || []).map((id, i) => [idKey(id), i]));
+  const skip = new Set((historyIds || []).map(idKey));
+  if (scanned) skip.add(idKey(scanned.id));
 
   const meta = model.metadata || {};
   const pops = model.popularity || {};
   const scan = scanned
-    ? { author: scanned.author ?? meta[scanned.id]?.author, genre: scanned.genre ?? meta[scanned.id]?.genre }
-    : (meta[scannedBookId] || {});
+    ? { author: scanned.author ?? meta[idKey(scanned.id)]?.author, genre: scanned.genre ?? meta[idKey(scanned.id)]?.genre }
+    : (meta[idKey(scannedBookId)] || {});
 
   const scored = cat
-    .filter((b) => !skip.has(b.id))
+    .filter((b) => !skip.has(idKey(b.id)))
     .map((b) => {
-      const ii = itemIndex.get(b.id);
+      const ii = itemIndex.get(idKey(b.id));
       const iv = ii === undefined ? null : model.itemVectors?.[ii];
       const d = Array.isArray(iv) ? dot(userVector, iv) : 0;
-      const bookMeta = meta[b.id] || {};
+      const bookMeta = meta[idKey(b.id)] || {};
       const sameAuthor = scan.author !== undefined && (b.author ?? bookMeta.author) === scan.author;
       const sameGenre = scan.genre !== undefined && (b.genre ?? bookMeta.genre) === scan.genre;
-      const rawPop = Number(pops[b.id] ?? 0);
+      const rawPop = Number(pops[idKey(b.id)] ?? pops[b.id] ?? 0);
       const pop = Number.isFinite(rawPop) ? rawPop : 0;
       const score = d + (sameAuthor ? 0.5 : 0) + (sameGenre ? 0.25 : 0) + 0.05 * Math.min(pop, 5);
       return { id: b.id, score, dot: d };

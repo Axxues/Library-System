@@ -19,9 +19,16 @@ function getPool() {
   return pool;
 }
 
-async function getTransaction() {
-  const conn = await (await getPool()).getConnection();
-  await conn.beginTransaction();
+async function getTransaction(pool = getPool()) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+  } catch (e) {
+    // A failed BEGIN leaves the connection checked out; release it before the
+    // error propagates so a broken transaction cannot leak pool capacity.
+    conn.release();
+    throw e;
+  }
   return {
     conn,
     commit: () => conn.commit(),

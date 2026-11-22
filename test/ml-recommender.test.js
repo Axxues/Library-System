@@ -72,6 +72,13 @@ test('fallback keeps co-borrow and popularity signals', () => {
   const out = recommendWithModel({ patronId:99, scannedBookId:2, catalog, historyIds:[], model:null, coBorrow:{1:10}, popularity:{1:5}, k:1 });
   assert.deepStrictEqual(out, [1]);
 });
+test('numeric artifact ids match string catalog ids for vectors, metadata and popularity', () => {
+  const model = { version: 1, userIds: ['7'], itemIds: [1, 2, 3], userVectors: [[1, 0]], itemVectors: [[1, 0], [0, 1], [0.5, 0.5]], metadata: { 1: { author: 'Y', genre: 'H' }, 3: { author: 'Z', genre: 'I' } }, popularity: { 3: 4 } };
+  const catalog = [{ id: '1', author: 'Y', genre: 'H' }, { id: '2', author: 'X', genre: 'G' }, { id: '3', author: 'Z', genre: 'I' }];
+  const out = recommendWithModel({ patronId: 7, scannedBookId: '1', catalog, historyIds: ['1'], model, k: 1 });
+  assert.deepStrictEqual(out, ['3'], 'string ids must still receive the fitted vector and popularity signal');
+});
+
 test('loadModel returns null for missing, invalid JSON and invalid schema', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-model-'));
   try {
@@ -86,12 +93,52 @@ test('loadModel returns null for missing, invalid JSON and invalid schema', () =
     fs.rmSync(dir, { recursive:true, force:true });
   }
 });
-test('loadModel reads the committed artifact from its default path', () => {
-  const model = loadModel();
-  assert.ok(model && typeof model === 'object');
-  assert.ok(Array.isArray(model.userIds) && model.userIds.length > 0);
-  assert.strictEqual(model.userVectors.length, model.userIds.length);
-  assert.strictEqual(model.itemVectors.length, model.itemIds.length);
+test('committed artifact is synthetic and never loads as a production model', () => {
+  const committed = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'ml', 'artifacts', 'model.json'), 'utf8'));
+  assert.strictEqual(committed.synthetic, true, 'the shipped demo-trained artifact must be labelled synthetic');
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (message) => warnings.push(message);
+  try {
+    assert.strictEqual(loadModel(), null);
+  } finally {
+    console.warn = originalWarn;
+  }
+  assert.strictEqual(warnings.length, 1, 'one clear startup warning, not a warning per request');
+  assert.match(warnings[0], /synthetic/i);
+});
+
+test('loadModel rejects a synthetic artifact and loads a real-trained one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-model-synthetic-'));
+  try {
+    const base = { version: 1, userIds: [7], itemIds: [1, 2], userVectors: [[1, 0]], itemVectors: [[1, 0], [0, 1]], metadata: {}, popularity: {} };
+    const syntheticFile = path.join(dir, 'synthetic.json');
+    fs.writeFileSync(syntheticFile, JSON.stringify({ ...base, synthetic: true }));
+    assert.strictEqual(loadModel(syntheticFile, { warn: false }), null);
+
+    const realFile = path.join(dir, 'real.json');
+    fs.writeFileSync(realFile, JSON.stringify({ ...base, synthetic: false }));
+    const real = loadModel(realFile, { warn: false });
+    assert.deepStrictEqual(real.userIds, [7]);
+    assert.strictEqual(real.synthetic, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a synthetic artifact drives the baseline fallback', () => {
+  const catalog = [{ id: 1, author: 'X', genre: 'G' }, { id: 2, author: 'X', genre: 'G' }];
+  // loadModel returns null for synthetic data; recommendWithModel then scores
+  // with the real scan context instead of the fabricated demo vectors.
+  const model = { version: 1, synthetic: true, userIds: [7], itemIds: [1, 2], userVectors: [[1, 0]], itemVectors: [[1, 0], [0, 1]], metadata: {}, popularity: {} };
+  const syntheticFile = path.join(os.tmpdir(), `ml-synthetic-fallback-${process.pid}.json`);
+  fs.writeFileSync(syntheticFile, JSON.stringify(model));
+  try {
+    assert.strictEqual(loadModel(syntheticFile, { warn: false }), null);
+    assert.deepStrictEqual(recommendWithModel({ patronId: 7, scannedBookId: 1, catalog, historyIds: [], model: loadModel(syntheticFile, { warn: false }), k: 1 }), [2]);
+  } finally {
+    fs.unlinkSync(syntheticFile);
+  }
 });
 
 test('non-finite vector entries are rejected by loadModel and force a scoring fallback', () => {
