@@ -12,6 +12,17 @@ test('profile read returns own row without secrets', async () => {
   assert.strictEqual(p.username, 'staff1');
   assert.ok(!('hash' in p) && !('totpSecret' in p));
 });
+test('profile exposes only PROFILE_COLS and never hash or totpSecret', async () => {
+  const H = { Authorization: 'Bearer ' + await login() };
+  const r = await fetch(BASE + '/api/profile', { headers: H });
+  assert.strictEqual(r.status, 200);
+  const p = await r.json();
+  for (const k of ['id', 'username', 'role', 'firstName', 'middleName', 'lastName', 'dob', 'email', 'phone', 'addrStreet', 'addrBarangay', 'addrCity', 'addrProvince', 'addrPostal', 'avatar', 'totpEnabled', 'accent']) {
+    assert.ok(k in p, 'missing profile column ' + k);
+  }
+  assert.ok(!('hash' in p), 'hash must not be exposed');
+  assert.ok(!('totpSecret' in p), 'totpSecret must not be exposed');
+});
 test('password change rejects wrong current pw', async () => {
   const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await login() };
   const r = await fetch(BASE + '/api/settings/password', { method: 'POST', headers: H, body: JSON.stringify({ current: 'nope', next: 'newpass1' }) });

@@ -1,0 +1,94 @@
+// test/circulation.test.js — live-API test, needs server on :4000 + seeded MariaDB
+const test = require('node:test');
+const assert = require('node:assert');
+const { getPool } = require('../server/db');
+
+test.after(async () => {
+  await getPool().end();
+});
+
+const BASE = 'http://localhost:4000';
+async function login() {
+  const r = await (await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'staff1', password: 'staff123' }) })).json();
+  return r.token;
+}
+async function circulation(token, patronCode, copyCode, action) {
+  const r = await fetch(BASE + '/api/circulation', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ patronCode, copyCode, action }),
+  });
+  const text = await r.text();
+  let body;
+  try { body = JSON.parse(text); } catch { body = { raw: text }; }
+  return { status: r.status, body };
+}
+async function copyStatus(code) {
+  const [rows] = await (await getPool()).query('SELECT status FROM BookCopies WHERE copyCode=?', [code]);
+  return rows[0] && rows[0].status;
+}
+async function loanCount() {
+  const [rows] = await (await getPool()).query('SELECT COUNT(*) AS n FROM Loans');
+  return rows[0].n;
+}
+
+test('checkout returns recommendations and Borrowed copy; return restores Available', async () => {
+  const token = await login();
+  // A clean seed has 5 books; add one so 5 recs remain after excluding the scanned book.
+  const seeded = await fetch(BASE + '/api/catalog', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ title: 'Circulation Rec Seed ' + Date.now(), author: 'QA', genre: 'Test', copies: 1 }),
+  });
+  assert.strictEqual(seeded.status, 200);
+
+  const patronCode = 'P-0001';
+  const copyCode = 'B-COPY-001';
+  const out = await circulation(token, patronCode, copyCode, 'checkout');
+  assert.strictEqual(out.status, 200, JSON.stringify(out.body));
+  try {
+    assert.deepStrictEqual(Object.keys(out.body).sort(), ['condition', 'loan', 'ms', 'recommendations']);
+    assert.strictEqual(out.body.recommendations.length, 5);
+    assert.strictEqual(typeof out.body.ms, 'number');
+    assert.ok(out.body.loan && out.body.loan.id, 'loan row returned');
+    assert.strictEqual(await copyStatus(copyCode), 'Borrowed');
+  } finally {
+    const back = await circulation(token, patronCode, copyCode, 'return');
+    assert.strictEqual(back.status, 200, JSON.stringify(back.body));
+    assert.ok(back.body.loan.returnAt, 'returnAt set on returned loan');
+    assert.strictEqual(await copyStatus(copyCode), 'Available');
+  }
+});
+
+test('invalid patron or copy returns 400 with no partial Loans row', async () => {
+  const token = await login();
+  const before = await loanCount();
+  const badPatron = await circulation(token, 'P-NO-SUCH-PATRON', 'B-COPY-001', 'checkout');
+  assert.strictEqual(badPatron.status, 400, JSON.stringify(badPatron.body));
+  assert.strictEqual(typeof badPatron.body.error, 'string');
+  const badCopy = await circulation(token, 'P-0001', 'NO-COPY-000', 'checkout');
+  assert.strictEqual(badCopy.status, 400, JSON.stringify(badCopy.body));
+  assert.strictEqual(typeof badCopy.body.error, 'string');
+  assert.strictEqual(await loanCount(), before, 'no partial Loans rows after failed transactions');
+  assert.strictEqual(await copyStatus('B-COPY-001'), 'Available');
+});
+
+test('GET recommendations returns unchanged shape', async () => {
+  const token = await login();
+  const r = await fetch(BASE + '/api/patrons/P-0001/recommendations', { headers: { Authorization: 'Bearer ' + token } });
+  assert.strictEqual(r.status, 200);
+  const d = await r.json();
+  assert.deepStrictEqual(Object.keys(d).sort(), ['activeLoans', 'patron', 'recommendations']);
+  assert.deepStrictEqual(d.patron, { code: 'P-0001', name: 'Ana Santos' });
+  assert.ok(Array.isArray(d.activeLoans));
+  assert.strictEqual(d.recommendations.length, 5);
+});
+
+test('GET loans and status filters return arrays', async () => {
+  const token = await login();
+  for (const suffix of ['', '?status=active', '?status=overdue']) {
+    const r = await fetch(BASE + '/api/loans' + suffix, { headers: { Authorization: 'Bearer ' + token } });
+    assert.strictEqual(r.status, 200);
+    assert.ok(Array.isArray(await r.json()), 'loans' + suffix + ' is an array');
+  }
+});

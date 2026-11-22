@@ -148,18 +148,19 @@ app.put('/api/patrons/:code', auth, async (req, res) => {
 });
 app.get('/api/loans', auth, async (req, res) => {
   const pool = await getPool();
-  const where = req.query.status === 'overdue' ? 'WHERE l.returnAt IS NULL AND l.dueAt < SYSDATETIME()' : req.query.status === 'active' ? 'WHERE l.returnAt IS NULL' : '';
-  const r = await pool.request().query(`SELECT l.*, p.code AS patronCode, p.name AS patronName, c.copyCode, b.id AS bookId, b.title, b.genre FROM Loans l JOIN Patrons p ON p.id=l.patronId JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId ${where} ORDER BY l.checkoutAt DESC`);
-  res.json(r.recordset);
+  const where = req.query.status === 'overdue' ? 'WHERE l.returnAt IS NULL AND l.dueAt < NOW()' : req.query.status === 'active' ? 'WHERE l.returnAt IS NULL' : '';
+  const [rows] = await pool.query(`SELECT l.*, p.code AS patronCode, p.name AS patronName, c.copyCode, b.id AS bookId, b.title, b.genre FROM Loans l JOIN Patrons p ON p.id=l.patronId JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId ${where} ORDER BY l.checkoutAt DESC`);
+  res.json(rows);
 });
 app.get('/api/qr/:code', async (req, res) => {
   res.type('image/png').send(await QRCode.toBuffer(req.params.code));
 });
 async function buildRecs(tx, patronId, scannedBookId) {
-  const cat = (await tx.request().query('SELECT id, author, genre, title FROM Books')).recordset;
-  const hist = (await tx.request().input('p', patronId).query('SELECT DISTINCT b.id FROM Loans l JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId WHERE l.patronId=@p')).recordset.map((x) => x.id);
-  const co = (await tx.request().input('p', patronId).input('s', scannedBookId).query(`SELECT b2.id AS id, COUNT(*) AS n FROM Loans l1 JOIN Loans l2 ON l1.patronId=l2.patronId AND l1.id<>l2.id JOIN BookCopies c2 ON c2.id=l2.copyId JOIN Books b2 ON b2.id=c2.bookId JOIN BookCopies cs ON cs.id=l1.copyId WHERE l1.patronId<>@p AND cs.bookId=@s GROUP BY b2.id`)).recordset;
-  const pop = (await tx.request().query('SELECT b.id AS id, COUNT(l.id) AS n FROM Books b LEFT JOIN BookCopies c ON c.bookId=b.id LEFT JOIN Loans l ON l.copyId=c.id GROUP BY b.id')).recordset;
+  const [cat] = await tx.conn.query('SELECT id, author, genre, title FROM Books');
+  const [histRows] = await tx.conn.query('SELECT DISTINCT b.id FROM Loans l JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId WHERE l.patronId=?', [patronId]);
+  const hist = histRows.map((x) => x.id);
+  const [co] = await tx.conn.query(`SELECT b2.id AS id, COUNT(*) AS n FROM Loans l1 JOIN Loans l2 ON l1.patronId=l2.patronId AND l1.id<>l2.id JOIN BookCopies c2 ON c2.id=l2.copyId JOIN Books b2 ON b2.id=c2.bookId JOIN BookCopies cs ON cs.id=l1.copyId WHERE l1.patronId<>? AND cs.bookId=? GROUP BY b2.id`, [patronId, scannedBookId]);
+  const [pop] = await tx.conn.query('SELECT b.id AS id, COUNT(l.id) AS n FROM Books b LEFT JOIN BookCopies c ON c.bookId=b.id LEFT JOIN Loans l ON l.copyId=c.id GROUP BY b.id');
   const coMap = Object.fromEntries(co.map((x) => [x.id, x.n]));
   const popMap = Object.fromEntries(pop.map((x) => [x.id, x.n]));
   const scanned = cat.find((b) => b.id === scannedBookId) || null;
@@ -169,111 +170,116 @@ app.post('/api/circulation', auth, async (req, res) => {
   const t0 = Date.now();
   const { patronCode, copyCode, action } = req.body;
   if (action !== 'checkout' && action !== 'return') return res.status(400).json({ error: 'unknown action' });
-  const pool = await getPool(); const tx = pool.transaction();
+  const tx = await getTransaction();
   try {
-    await tx.begin();
-    const p = (await tx.request().input('c', patronCode).query('SELECT * FROM Patrons WHERE code=@c')).recordset[0];
+    const [pRows] = await tx.conn.query('SELECT * FROM Patrons WHERE code=?', [patronCode]);
+    const p = pRows[0];
     if (!p || !p.active) throw new Error('unknown or inactive patron');
-    const cp = (await tx.request().input('c', copyCode).query('SELECT c.id, c.copyCode, c.status, c.condition, b.id AS bookId FROM BookCopies c JOIN Books b ON b.id=c.bookId WHERE copyCode=@c')).recordset[0];
+    const [cpRows] = await tx.conn.query('SELECT c.id, c.copyCode, c.status, c.`condition`, b.id AS bookId FROM BookCopies c JOIN Books b ON b.id=c.bookId WHERE c.copyCode=?', [copyCode]);
+    const cp = cpRows[0];
     if (!cp) throw new Error('unknown book copy');
     let loan;
     if (action === 'checkout') {
       if (cp.status !== 'Available') throw new Error('copy already borrowed');
       const due = new Date(Date.now() + 7 * 864e5);
-      const r = await tx.request().input('p', p.id).input('c', cp.id).input('d', due).query('INSERT INTO Loans (patronId, copyId, dueAt) OUTPUT INSERTED.* VALUES (@p,@c,@d)');
-      loan = r.recordset[0];
-      await tx.request().input('c', cp.id).query("UPDATE BookCopies SET status='Borrowed' WHERE id=@c");
+      const [r] = await tx.conn.query('INSERT INTO Loans (patronId, copyId, dueAt) VALUES (?,?,?)', [p.id, cp.id, due]);
+      const [loans] = await tx.conn.query('SELECT * FROM Loans WHERE id=?', [r.insertId]);
+      loan = loans[0];
+      await tx.conn.query("UPDATE BookCopies SET status='Borrowed' WHERE id=?", [cp.id]);
     } else {
-      const r = await tx.request().input('p', p.id).input('c', cp.id).query('SELECT TOP 1 * FROM Loans WHERE patronId=@p AND copyId=@c AND returnAt IS NULL ORDER BY checkoutAt DESC');
-      loan = r.recordset[0];
+      const [r] = await tx.conn.query('SELECT * FROM Loans WHERE patronId=? AND copyId=? AND returnAt IS NULL ORDER BY checkoutAt DESC LIMIT 1', [p.id, cp.id]);
+      loan = r[0];
       if (!loan) throw new Error('no active loan for this pair');
-      await tx.request().input('id', loan.id).query('UPDATE Loans SET returnAt=SYSDATETIME() WHERE id=@id');
-      await tx.request().input('c', cp.id).query("UPDATE BookCopies SET status='Available' WHERE id=@c");
+      await tx.conn.query('UPDATE Loans SET returnAt=NOW() WHERE id=?', [loan.id]);
+      await tx.conn.query("UPDATE BookCopies SET status='Available' WHERE id=?", [cp.id]);
       loan = { ...loan, returnAt: new Date() };
     }
     const recs = await buildRecs(tx, p.id, cp.bookId);
     const ms = Date.now() - t0;
-    await tx.request().input('a', action).input('d', `${patronCode}/${copyCode}`).input('m', ms).query('INSERT INTO Logs (action, detail, ms) VALUES (@a,@d,@m)');
+    await tx.conn.query('INSERT INTO Logs (action, detail, ms) VALUES (?,?,?)', [action, `${patronCode}/${copyCode}`, ms]);
     await tx.commit();
     res.json({ loan, recommendations: recs, ms, condition: cp.condition });
   } catch (e) { try { await tx.rollback(); } catch {} res.status(400).json({ error: e.message }); }
+  finally { tx.release(); }
 });
 app.get('/api/patrons/:code/recommendations', async (req, res) => {
-  const pool = await getPool(); const tx = pool.transaction();
+  const tx = await getTransaction();
   try {
-    await tx.begin();
-    const p = (await tx.request().input('c', req.params.code).query('SELECT * FROM Patrons WHERE code=@c')).recordset[0];
+    const [pRows] = await tx.conn.query('SELECT * FROM Patrons WHERE code=?', [req.params.code]);
+    const p = pRows[0];
     if (!p) throw new Error('unknown patron');
-    const last = (await tx.request().input('p', p.id).query('SELECT TOP 1 b.id AS bookId FROM Loans l JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId WHERE l.patronId=@p ORDER BY l.checkoutAt DESC')).recordset[0];
+    const [lastRows] = await tx.conn.query('SELECT b.id AS bookId FROM Loans l JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId WHERE l.patronId=? ORDER BY l.checkoutAt DESC LIMIT 1', [p.id]);
+    const last = lastRows[0];
     const recs = await buildRecs(tx, p.id, last ? last.bookId : null);
-    const loans = (await tx.request().input('p', p.id).query('SELECT l.*, c.copyCode, b.title FROM Loans l JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId WHERE l.patronId=@p AND l.returnAt IS NULL')).recordset;
+    const [loans] = await tx.conn.query('SELECT l.*, c.copyCode, b.title FROM Loans l JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId WHERE l.patronId=? AND l.returnAt IS NULL', [p.id]);
     await tx.commit();
     res.json({ patron: { code: p.code, name: p.name }, activeLoans: loans, recommendations: recs });
   } catch (e) { try { await tx.rollback(); } catch {} res.status(404).json({ error: e.message }); }
+  finally { tx.release(); }
 });
 const PROFILE_COLS = 'id, username, role, firstName, middleName, lastName, dob, email, phone, addrStreet, addrBarangay, addrCity, addrProvince, addrPostal, avatar, totpEnabled, accent';
 app.post('/api/settings/password', auth, async (req, res) => {
   const { current, next } = req.body || {};
   if (!next || next.length < 6) return res.status(400).json({ error: 'new password min 6 chars' });
   const pool = await getPool();
-  const u = (await pool.request().input('id', req.user.id).query('SELECT hash FROM Users WHERE id=@id')).recordset[0];
+  const [rows] = await pool.query('SELECT hash FROM Users WHERE id=?', [req.user.id]);
+  const u = rows[0];
   if (!u || !(await bcrypt.compare(current || '', u.hash))) return res.status(400).json({ error: 'current password wrong' });
   const hash = await bcrypt.hash(next, 10);
-  await pool.request().input('id', req.user.id).input('h', hash).query('UPDATE Users SET hash=@h WHERE id=@id');
+  await pool.query('UPDATE Users SET hash=? WHERE id=?', [hash, req.user.id]);
   res.json({ ok: true });
 });
 app.post('/api/settings/accent', auth, async (req, res) => {
   const { accent } = req.body || {};
   if (accent !== null && accent !== undefined && !/^#[0-9a-fA-F]{6}$/.test(accent)) return res.status(400).json({ error: 'accent must be #rrggbb' });
   const pool = await getPool();
-  await pool.request().input('id', req.user.id).input('a', accent || null).query('UPDATE Users SET accent=@a WHERE id=@id');
+  await pool.query('UPDATE Users SET accent=? WHERE id=?', [accent || null, req.user.id]);
   res.json({ ok: true });
 });
 app.get('/api/profile', auth, async (req, res) => {
   const pool = await getPool();
-  const r = await pool.request().input('id', req.user.id).query(`SELECT ${PROFILE_COLS} FROM Users WHERE id=@id`);
-  res.json(r.recordset[0] || {});
+  const [rows] = await pool.query(`SELECT ${PROFILE_COLS} FROM Users WHERE id=?`, [req.user.id]);
+  res.json(rows[0] || {});
 });
 app.put('/api/profile', auth, async (req, res) => {
   const b = req.body || {};
   if (!b.firstName || !b.lastName) return res.status(400).json({ error: 'first and last name required' });
   if (b.avatar && b.avatar.length > 50000) return res.status(400).json({ error: 'picture too large (50KB max)' });
   const pool = await getPool();
-  await pool.request()
-    .input('id', req.user.id).input('fn', b.firstName).input('mn', b.middleName || null)
-    .input('ln', b.lastName).input('dob', b.dob || null).input('em', b.email || null)
-    .input('ph', b.phone || null).input('st', b.addrStreet || null).input('br', b.addrBarangay || null)
-    .input('ct', b.addrCity || null).input('pv', b.addrProvince || null).input('pc', b.addrPostal || null)
-    .input('av', b.avatar || null)
-    .query('UPDATE Users SET firstName=@fn, middleName=@mn, lastName=@ln, dob=@dob, email=@em, phone=@ph, addrStreet=@st, addrBarangay=@br, addrCity=@ct, addrProvince=@pv, addrPostal=@pc, avatar=@av WHERE id=@id');
+  await pool.query('UPDATE Users SET firstName=?, middleName=?, lastName=?, dob=?, email=?, phone=?, addrStreet=?, addrBarangay=?, addrCity=?, addrProvince=?, addrPostal=?, avatar=? WHERE id=?',
+    [b.firstName, b.middleName || null, b.lastName, b.dob || null, b.email || null, b.phone || null, b.addrStreet || null, b.addrBarangay || null, b.addrCity || null, b.addrProvince || null, b.addrPostal || null, b.avatar || null, req.user.id]);
   res.json({ ok: true });
 });
 app.post('/api/settings/totp/setup', auth, async (req, res) => {
   const secret = authenticator.generateSecret();
   const pool = await getPool();
-  const u = (await pool.request().input('id', req.user.id).query('SELECT username FROM Users WHERE id=@id')).recordset[0];
-  await pool.request().input('id', req.user.id).input('s', secret).query('UPDATE Users SET totpSecret=@s WHERE id=@id');
+  const [rows] = await pool.query('SELECT username FROM Users WHERE id=?', [req.user.id]);
+  const u = rows[0];
+  await pool.query('UPDATE Users SET totpSecret=? WHERE id=?', [secret, req.user.id]);
   const otpauth_url = authenticator.keyuri(u.username, 'StoTomasLibrary', secret);
   res.json({ secret, otpauth_url, qr: await QRCode.toDataURL(otpauth_url) });
 });
 app.post('/api/settings/totp/verify', auth, async (req, res) => {
   const pool = await getPool();
-  const u = (await pool.request().input('id', req.user.id).query('SELECT totpSecret FROM Users WHERE id=@id')).recordset[0];
+  const [rows] = await pool.query('SELECT totpSecret FROM Users WHERE id=?', [req.user.id]);
+  const u = rows[0];
   if (!u || !u.totpSecret || !authenticator.check((req.body || {}).code || '', u.totpSecret)) return res.status(400).json({ error: 'bad code' });
-  await pool.request().input('id', req.user.id).query('UPDATE Users SET totpEnabled=1 WHERE id=@id');
+  await pool.query('UPDATE Users SET totpEnabled=1 WHERE id=?', [req.user.id]);
   res.json({ ok: true });
 });
 app.post('/api/settings/totp/disable', auth, async (req, res) => {
   const pool = await getPool();
-  const u = (await pool.request().input('id', req.user.id).query('SELECT hash FROM Users WHERE id=@id')).recordset[0];
+  const [rows] = await pool.query('SELECT hash FROM Users WHERE id=?', [req.user.id]);
+  const u = rows[0];
   if (!u || !(await bcrypt.compare((req.body || {}).password || '', u.hash))) return res.status(400).json({ error: 'password wrong' });
-  await pool.request().input('id', req.user.id).query('UPDATE Users SET totpEnabled=0, totpSecret=NULL WHERE id=@id');
+  await pool.query('UPDATE Users SET totpEnabled=0, totpSecret=NULL WHERE id=?', [req.user.id]);
   res.json({ ok: true });
 });
 app.post('/api/auth/totp', async (req, res) => {
   const { userId, code } = req.body || {};
   const pool = await getPool();
-  const u = (await pool.request().input('id', userId).query('SELECT * FROM Users WHERE id=@id')).recordset[0];
+  const [rows] = await pool.query('SELECT * FROM Users WHERE id=?', [userId]);
+  const u = rows[0];
   if (!u || !u.totpEnabled || !authenticator.check(code || '', u.totpSecret || '')) return res.status(401).json({ error: 'bad code' });
   res.json({ token: jwt.sign({ id: u.id, role: u.role }, process.env.JWT_SECRET, { expiresIn: '8h' }), role: u.role });
 });
