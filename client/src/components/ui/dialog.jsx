@@ -25,7 +25,7 @@ export function Dialog({ open, onClose, children }) {
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 w-full max-w-2xl rounded-3xl border border-border/80 bg-card p-6 shadow-2xl animate-in zoom-in-95 fade-in duration-200 ease-out"
+          "relative z-10 w-full max-w-2xl rounded-md border border-line bg-surface p-6 text-ink shadow-elevated animate-in zoom-in-95 fade-in duration-200 ease-out"
         )}
         onClick={(e) => e.stopPropagation()}
       >

@@ -11,7 +11,7 @@ export function Table({ className, ...props }) {
 export function TableHeader({ className, ...props }) {
   return (
     <thead
-      className={cn("bg-muted/40 border-b border-border/70 [&_tr]:border-b", className)}
+      className={cn("bg-muted/50 border-b border-line [&_tr]:border-b", className)}
       {...props}
     />
   );
@@ -20,7 +20,7 @@ export function TableHeader({ className, ...props }) {
 export function TableBody({ className, ...props }) {
   return (
     <tbody
-      className={cn("[&_tr:last-child]:border-0 divide-y divide-border/50", className)}
+      className={cn("[&_tr:last-child]:border-0 divide-y divide-line/70", className)}
       {...props}
     />
   );
@@ -30,7 +30,7 @@ export function TableRow({ className, ...props }) {
   return (
     <tr
       className={cn(
-        "border-b border-border/50 transition-colors duration-150 hover:bg-muted/40 data-[state=selected]:bg-muted/60",
+        "border-b border-line/70 transition-colors duration-150 hover:bg-accent-soft/60 data-[state=selected]:bg-accent-soft",
         className
       )}
       {...props}
@@ -53,7 +53,7 @@ export function TableHead({ className, ...props }) {
 export function TableCell({ className, ...props }) {
   return (
     <td
-      className={cn("px-4 py-3.5 align-middle text-sm text-foreground", className)}
+      className={cn("px-4 py-3.5 align-middle text-sm text-ink", className)}
       {...props}
     />
   );

@@ -1,13 +1,13 @@
 import { cn } from '../../lib/cn.js';
 
 /**
- * Base Skeleton primitive featuring a sleek CSS shimmer wave animation.
+ * Base Skeleton primitive — flat paper surface with the CSS shimmer overlay.
  */
 export function Skeleton({ className, ...props }) {
   return (
     <div
       className={cn(
-        'animate-shimmer rounded-xl bg-muted/70 dark:bg-muted/40',
+        'animate-shimmer rounded-md bg-surface',
         className
       )}
       {...props}
@@ -20,9 +20,9 @@ export function Skeleton({ className, ...props }) {
  */
 export function SkeletonCover({ size = 'md', className, ...props }) {
   const sizeClasses = {
-    sm: 'h-11 w-8 rounded-lg',
-    md: 'h-20 w-14 rounded-xl',
-    lg: 'h-32 w-24 rounded-2xl',
+    sm: 'h-11 w-8 rounded-sm',
+    md: 'h-20 w-14 rounded-md',
+    lg: 'h-32 w-24 rounded-md',
   };
 
   return (
@@ -57,7 +57,7 @@ export function SkeletonCircle({ size = 'md', className, ...props }) {
  */
 export function SkeletonText({ lines = 2, className, ...props }) {
   if (lines <= 1) {
-    return <Skeleton className={cn('h-4 w-full rounded-md', className)} {...props} />;
+    return <Skeleton className={cn('h-4 w-full rounded-sm', className)} {...props} />;
   }
 
   return (
@@ -66,7 +66,7 @@ export function SkeletonText({ lines = 2, className, ...props }) {
         <Skeleton
           key={i}
           className={cn(
-            'h-4 rounded-md',
+            'h-4 rounded-sm',
             i === lines - 1 ? 'w-3/5' : i === 0 ? 'w-full' : 'w-4/5'
           )}
         />

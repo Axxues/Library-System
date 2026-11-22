@@ -6,14 +6,14 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground shadow-sm",
+        default: "border-transparent bg-accent text-accent-foreground shadow-xs",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
-        success: "border-emerald-500/20 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40",
-        warning: "border-amber-500/20 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/40",
-        destructive: "border-rose-500/20 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/40",
-        info: "border-blue-500/20 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/40",
-        neutral: "border-border/60 bg-muted/60 text-muted-foreground",
-        outline: "border-border text-foreground",
+        success: "border-success/25 bg-success/10 text-success dark:border-success/40 dark:bg-success/20 dark:text-success",
+        warning: "border-warning/25 bg-warning/10 text-warning dark:border-warning/40 dark:bg-warning/20 dark:text-warning",
+        destructive: "border-destructive/25 bg-destructive/10 text-destructive dark:border-destructive/40 dark:bg-destructive/20 dark:text-destructive",
+        info: "border-info/25 bg-info/10 text-info dark:border-info/40 dark:bg-info/20 dark:text-info",
+        neutral: "border-line bg-muted/60 text-muted-foreground",
+        outline: "border-line text-ink",
       },
     },
     defaultVariants: { variant: "default" },
@@ -21,14 +21,14 @@ const badgeVariants = cva(
 );
 
 const dotColors = {
-  default: "bg-primary-foreground",
+  default: "bg-accent-foreground",
   secondary: "bg-secondary-foreground",
-  success: "bg-emerald-500",
-  warning: "bg-amber-500",
-  destructive: "bg-rose-500",
-  info: "bg-blue-500",
+  success: "bg-success",
+  warning: "bg-warning",
+  destructive: "bg-destructive",
+  info: "bg-info",
   neutral: "bg-muted-foreground",
-  outline: "bg-foreground",
+  outline: "bg-ink",
 };
 
 export function Badge({ className, variant = "default", statusDot = false, children, ...props }) {
