@@ -6,7 +6,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const QRCode = require('qrcode');
 const { authenticator } = require('otplib');
-const { getPool } = require('./db');
+const { getPool, getTransaction } = require('./db');
 const { recommend } = require('./recommender');
 const app = express();
 app.use(cors()); app.use(express.json({ limit: '1mb' })); // ponytail: covers send ~150KB base64 bodies; default 100KB would 413 them
@@ -16,16 +16,16 @@ const auth = (req, res, next) => {
 };
 app.post('/api/auth/login', async (req, res) => {
   const pool = await getPool();
-  const r = await pool.request().input('u', req.body.username).query('SELECT * FROM Users WHERE username=@u');
-  const u = r.recordset[0];
+  const [rows] = await pool.query('SELECT * FROM Users WHERE username=?', [req.body.username]);
+  const u = rows[0];
   if (!u || !(await bcrypt.compare(req.body.password || '', u.hash))) return res.status(401).json({ error: 'bad credentials' });
   if (u.totpEnabled) return res.json({ totpRequired: true, userId: u.id });
   res.json({ token: jwt.sign({ id: u.id, role: u.role }, process.env.JWT_SECRET, { expiresIn: '8h' }), role: u.role });
 });
 app.get('/api/catalog', auth, async (req, res) => {
   const pool = await getPool();
-  const r = await pool.request().query('SELECT b.id, b.title, b.author, b.genre, b.cover, c.copyCode, c.status, c.condition, c.conditionNote FROM Books b LEFT JOIN BookCopies c ON c.bookId=b.id ORDER BY b.title');
-  res.json(r.recordset);
+  const [rows] = await pool.query('SELECT b.id, b.title, b.author, b.genre, b.cover, c.copyCode, c.status, c.`condition`, c.conditionNote FROM Books b LEFT JOIN BookCopies c ON c.bookId=b.id ORDER BY b.title');
+  res.json(rows);
 });
 app.post('/api/catalog', auth, async (req, res) => {
   const { title, author, genre, classification, copies, cover } = req.body || {};
@@ -33,37 +33,41 @@ app.post('/api/catalog', auth, async (req, res) => {
   if (cover !== undefined && cover !== null && (typeof cover !== 'string' || !cover.startsWith('data:image/') || cover.length > 200000)) return res.status(400).json({ error: 'cover must be an image under ~150KB' });
   const n = Number(copies);
   if (!Number.isInteger(n) || n < 1 || n > 50) return res.status(400).json({ error: 'copies must be 1-50' });
-  const pool = await getPool(); const tx = pool.transaction();
-  try {
-    await tx.begin();
-    const b = await tx.request().input('t', title).input('a', author).input('g', genre).input('c', classification || null).input('v', cover || null)
-      .query('INSERT INTO Books (title, author, genre, classification, cover) OUTPUT INSERTED.id VALUES (@t,@a,@g,@c,@v)');
-    const bookId = b.recordset[0].id;
-    const maxR = await tx.request().query("SELECT MAX(CAST(SUBSTRING(copyCode, 8, 10) AS INT)) AS m FROM BookCopies WHERE copyCode LIKE 'B-COPY-%'");
-    let next = (maxR.recordset[0].m || 0) + 1;
-    const out = [];
-    for (let i = 0; i < n; i++) {
+  const tx = await getTransaction();
+  // B-COPY- is 7 chars, so the numeric suffix starts at position 8.
+  // FOR UPDATE serialises concurrent allocators; a 1062 collision still retries.
+  const nextCode = async () => {
+    const [rows] = await tx.conn.query("SELECT COALESCE(MAX(CAST(SUBSTRING(copyCode, 8, 10) AS UNSIGNED)),0) AS m FROM BookCopies WHERE copyCode LIKE 'B-COPY-%' FOR UPDATE");
+    return Number(rows[0].m || 0) + 1;
+  };
+  const insertCopy = async (bookId, start) => {
+    let next = start;
+    for (let attempt = 0; attempt < 5; attempt++) {
       const code = 'B-COPY-' + String(next).padStart(3, '0');
       try {
-        await tx.request().input('c', code).input('b', bookId).query('INSERT INTO BookCopies (copyCode, bookId) VALUES (@c,@b)');
+        await tx.conn.query('INSERT INTO BookCopies (copyCode, bookId) VALUES (?,?)', [code, bookId]);
+        return { entry: { copyCode: code, qrUrl: '/api/qr/' + code }, next: next + 1 };
       } catch (e) {
-        if (e.number === 2627 || e.number === 2601) {
-          const retry = await tx.request().query("SELECT MAX(CAST(SUBSTRING(copyCode, 8, 10) AS INT)) AS m FROM BookCopies WHERE copyCode LIKE 'B-COPY-%'");
-          next = (retry.recordset[0].m || 0) + 1;
-          const code2 = 'B-COPY-' + String(next).padStart(3, '0');
-          await tx.request().input('c', code2).input('b', bookId).query('INSERT INTO BookCopies (copyCode, bookId) VALUES (@c,@b)');
-          out.push({ copyCode: code2, qrUrl: '/api/qr/' + code2 });
-          next++;
-          continue;
-        }
-        throw e;
+        if (e.code !== 'ER_DUP_ENTRY' && e.errno !== 1062) throw e;
+        next = await nextCode();
       }
-      out.push({ copyCode: code, qrUrl: '/api/qr/' + code });
-      next++;
+    }
+    throw new Error('copy code collision');
+  };
+  try {
+    const [b] = await tx.conn.query('INSERT INTO Books (title, author, genre, classification, cover) VALUES (?,?,?,?,?)', [title, author, genre, classification || null, cover || null]);
+    const bookId = b.insertId;
+    let next = await nextCode();
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const allocated = await insertCopy(bookId, next);
+      out.push(allocated.entry);
+      next = allocated.next;
     }
     await tx.commit();
     res.json({ book: { id: bookId, title, author, genre, classification: classification || null }, copies: out });
   } catch (e) { try { await tx.rollback(); } catch {} res.status(500).json({ error: 'could not allocate copy codes' }); }
+  finally { tx.release(); }
 });
 app.patch('/api/copies/:code/condition', auth, async (req, res) => {
   const { condition, note } = req.body || {};
@@ -71,13 +75,17 @@ app.patch('/api/copies/:code/condition', auth, async (req, res) => {
   const cleanNote = typeof note === 'string' && note.trim() ? note.trim() : null;
   if (cleanNote && cleanNote.length > 500) return res.status(400).json({ error: 'note must be 500 characters or less' });
   const pool = await getPool();
-  const r = await pool.request().input('c', req.params.code).input('v', condition).input('n', cleanNote).query('UPDATE BookCopies SET condition=@v, conditionNote=@n WHERE copyCode=@c');
-  if (r.rowsAffected[0] === 0) return res.status(404).json({ error: 'unknown copy code' });
+  // Check existence first: MySQL affectedRows counts changed rows, so a no-op
+  // update must still succeed rather than being mistaken for an unknown code.
+  const [existing] = await pool.query('SELECT id FROM BookCopies WHERE copyCode=?', [req.params.code]);
+  if (existing.length === 0) return res.status(404).json({ error: 'unknown copy code' });
+  await pool.query('UPDATE BookCopies SET `condition`=?, conditionNote=? WHERE copyCode=?', [condition, cleanNote, req.params.code]);
   res.json({ copyCode: req.params.code, condition, note: cleanNote });
 });
 app.get('/api/patrons', auth, async (req, res) => {
   const pool = await getPool();
-  res.json((await pool.request().query('SELECT * FROM Patrons ORDER BY code')).recordset);
+  const [rows] = await pool.query('SELECT * FROM Patrons ORDER BY code');
+  res.json(rows);
 });
 app.post('/api/patrons', auth, async (req, res) => {
   const b = req.body || {};
@@ -90,24 +98,32 @@ app.post('/api/patrons', auth, async (req, res) => {
   }
   if (!name) return res.status(400).json({ error: 'name required' });
   if (b.avatar && String(b.avatar).length > 50000) return res.status(400).json({ error: 'picture too large (50KB max)' });
-  const pool = await getPool();
+  const tx = await getTransaction();
   const pad = (n) => 'P-' + String(n).padStart(4, '0');
-  const cols = { fn: trim(b.firstName), mn: trim(b.middleName), ln: trim(b.lastName), em: trim(b.email), t: trim(b.contact), t2: trim(b.contact2), st: trim(b.addrStreet), br: trim(b.addrBarangay), ct: trim(b.addrCity), pv: trim(b.addrProvince), pc: trim(b.addrPostal), av: b.avatar || null };
-  const insert = (code) => pool.request().input('c', code).input('n', name)
-    .input('fn', cols.fn).input('mn', cols.mn).input('ln', cols.ln).input('em', cols.em)
-    .input('t', cols.t).input('t2', cols.t2).input('st', cols.st).input('br', cols.br)
-    .input('ct', cols.ct).input('pv', cols.pv).input('pc', cols.pc).input('av', cols.av)
-    .query('INSERT INTO Patrons (code, name, firstName, middleName, lastName, email, contact, contact2, addrStreet, addrBarangay, addrCity, addrProvince, addrPostal, avatar) OUTPUT INSERTED.* VALUES (@c,@n,@fn,@mn,@ln,@em,@t,@t2,@st,@br,@ct,@pv,@pc,@av)');
+  const cols = [trim(b.firstName), trim(b.middleName), trim(b.lastName), trim(b.email), trim(b.contact), trim(b.contact2), trim(b.addrStreet), trim(b.addrBarangay), trim(b.addrCity), trim(b.addrProvince), trim(b.addrPostal), b.avatar || null];
+  // FOR UPDATE serialises concurrent registrations so MAX()+1 cannot be reused.
+  const nextCode = async () => {
+    const [rows] = await tx.conn.query("SELECT COALESCE(MAX(CAST(SUBSTRING(code, 3, 10) AS UNSIGNED)),0) AS m FROM Patrons WHERE code LIKE 'P-%' FOR UPDATE");
+    return Number(rows[0].m || 0) + 1;
+  };
+  const insert = async (code) => {
+    await tx.conn.query('INSERT INTO Patrons (code, name, firstName, middleName, lastName, email, contact, contact2, addrStreet, addrBarangay, addrCity, addrProvince, addrPostal, avatar) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [code, name, ...cols]);
+    const [rows] = await tx.conn.query('SELECT * FROM Patrons WHERE code=?', [code]);
+    return rows[0];
+  };
   try {
-    const maxR = await pool.request().query("SELECT MAX(CAST(SUBSTRING(code, 3, 10) AS INT)) AS m FROM Patrons WHERE code LIKE 'P-%'");
-    try {
-      return res.json((await insert(pad((maxR.recordset[0].m || 0) + 1))).recordset[0]);
-    } catch (e) {
-      if (e.number !== 2627 && e.number !== 2601) throw e;
-      const retry = await pool.request().query("SELECT MAX(CAST(SUBSTRING(code, 3, 10) AS INT)) AS m FROM Patrons WHERE code LIKE 'P-%'");
-      return res.json((await insert(pad((retry.recordset[0].m || 0) + 1))).recordset[0]);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const patron = await insert(pad(await nextCode()));
+        await tx.commit();
+        return res.json(patron);
+      } catch (e) {
+        if (e.code !== 'ER_DUP_ENTRY' && e.errno !== 1062) throw e;
+      }
     }
-  } catch (e) { res.status(500).json({ error: 'could not register patron' }); }
+    throw new Error('patron code collision');
+  } catch (e) { try { await tx.rollback(); } catch {} res.status(500).json({ error: 'could not register patron' }); }
+  finally { tx.release(); }
 });
 app.put('/api/patrons/:code', auth, async (req, res) => {
   const b = req.body || {};
@@ -121,13 +137,14 @@ app.put('/api/patrons/:code', auth, async (req, res) => {
   if (!name) return res.status(400).json({ error: 'name required' });
   if (b.avatar && String(b.avatar).length > 50000) return res.status(400).json({ error: 'picture too large (50KB max)' });
   const pool = await getPool();
-  const r = await pool.request().input('c', req.params.code).input('n', name)
-    .input('fn', trim(b.firstName)).input('mn', trim(b.middleName)).input('ln', trim(b.lastName)).input('em', trim(b.email))
-    .input('t', trim(b.contact)).input('t2', trim(b.contact2)).input('st', trim(b.addrStreet)).input('br', trim(b.addrBarangay))
-    .input('ct', trim(b.addrCity)).input('pv', trim(b.addrProvince)).input('pc', trim(b.addrPostal)).input('av', b.avatar || null)
-    .query('UPDATE Patrons SET name=@n, firstName=@fn, middleName=@mn, lastName=@ln, email=@em, contact=@t, contact2=@t2, addrStreet=@st, addrBarangay=@br, addrCity=@ct, addrProvince=@pv, addrPostal=@pc, avatar=@av OUTPUT INSERTED.* WHERE code=@c');
-  if (!r.recordset[0]) return res.status(404).json({ error: 'unknown patron' });
-  res.json(r.recordset[0]);
+  const conn = await pool.getConnection();
+  try {
+    await conn.query('UPDATE Patrons SET name=?, firstName=?, middleName=?, lastName=?, email=?, contact=?, contact2=?, addrStreet=?, addrBarangay=?, addrCity=?, addrProvince=?, addrPostal=?, avatar=? WHERE code=?',
+      [name, trim(b.firstName), trim(b.middleName), trim(b.lastName), trim(b.email), trim(b.contact), trim(b.contact2), trim(b.addrStreet), trim(b.addrBarangay), trim(b.addrCity), trim(b.addrProvince), trim(b.addrPostal), b.avatar || null, req.params.code]);
+    const [rows] = await conn.query('SELECT * FROM Patrons WHERE code=?', [req.params.code]);
+    if (!rows[0]) return res.status(404).json({ error: 'unknown patron' });
+    res.json(rows[0]);
+  } finally { conn.release(); }
 });
 app.get('/api/loans', auth, async (req, res) => {
   const pool = await getPool();

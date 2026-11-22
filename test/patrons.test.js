@@ -1,13 +1,21 @@
-// test/patrons.test.js — live-DB test, needs seeded SQL Server (same setup as test/db.test.js)
+// test/patrons.test.js — live-DB test, needs seeded MariaDB (same setup as test/db.test.js)
 const test = require('node:test');
 const assert = require('node:assert');
 const { getPool } = require('../server/db');
+
+test.after(async () => {
+  await getPool().end();
+});
+
 test('Patrons has intake columns', async () => {
   const pool = await getPool();
-  const r = await pool.request().query(
-    "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='Patrons'"
+  // Windows MariaDB runs with lower_case_table_names=1, so information_schema
+  // reports TABLE_NAME in lowercase; compare it case-insensitively.
+  const [rows] = await pool.query(
+    "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=? AND LOWER(TABLE_NAME)='patrons'",
+    [process.env.DB_NAME || 'LibraryDB']
   );
-  const cols = r.recordset.map((x) => x.COLUMN_NAME);
+  const cols = rows.map((x) => x.COLUMN_NAME);
   for (const c of ['firstName', 'middleName', 'lastName', 'email', 'contact2', 'addrStreet', 'addrBarangay', 'addrCity', 'addrProvince', 'addrPostal', 'avatar']) {
     assert.ok(cols.includes(c), 'missing column ' + c);
   }
@@ -32,8 +40,21 @@ test('POST rejects part-without-last and oversized avatar', async () => {
   const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await login() };
   const bad1 = await fetch(BASE + '/api/patrons', { method: 'POST', headers: H, body: JSON.stringify({ firstName: 'Solo' }) });
   assert.strictEqual(bad1.status, 400);
+  assert.deepStrictEqual(await bad1.json(), { error: 'first and last name required' });
   const bad2 = await fetch(BASE + '/api/patrons', { method: 'POST', headers: H, body: JSON.stringify({ firstName: 'A', lastName: 'B', avatar: 'x'.repeat(50001) }) });
   assert.strictEqual(bad2.status, 400);
+  assert.deepStrictEqual(await bad2.json(), { error: 'picture too large (50KB max)' });
+});
+test('avatar over 50000 characters is rejected on create and update', async () => {
+  const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await login() };
+  const big = 'x'.repeat(50001);
+  const badPost = await fetch(BASE + '/api/patrons', { method: 'POST', headers: H, body: JSON.stringify({ firstName: 'Big', lastName: 'Avatar', avatar: big }) });
+  assert.strictEqual(badPost.status, 400);
+  assert.deepStrictEqual(await badPost.json(), { error: 'picture too large (50KB max)' });
+  // Validation happens before any DB lookup, so a non-existent code still 400s.
+  const badPut = await fetch(BASE + '/api/patrons/P-9999', { method: 'PUT', headers: H, body: JSON.stringify({ firstName: 'A', lastName: 'B', avatar: big }) });
+  assert.strictEqual(badPut.status, 400);
+  assert.deepStrictEqual(await badPut.json(), { error: 'picture too large (50KB max)' });
 });
 test('PUT round-trips and 404s unknown code', async () => {
   const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await login() };
