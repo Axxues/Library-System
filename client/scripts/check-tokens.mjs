@@ -12,6 +12,9 @@ const scan = read('../src/pages/Scan.jsx');
 const catalog = read('../src/pages/Catalog.jsx');
 const bookDetail = read('../src/pages/BookDetail.jsx');
 const addBook = read('../src/pages/AddBook.jsx');
+const patrons = read('../src/pages/Patrons.jsx');
+const addPatron = read('../src/pages/AddPatron.jsx');
+const loans = read('../src/pages/Loans.jsx');
 
 const layoutFiles = ['Layout.jsx', 'Navbar.jsx', 'Sidebar.jsx'];
 const layouts = layoutFiles
@@ -55,6 +58,17 @@ for (const token of ['font-serif', 'catalog_view', 'Skeleton']) {
 for (const token of ['font-serif', '/api/qr/']) {
   checks.push([`pages/BookDetail.jsx: ${token}`, bookDetail.includes(token)]);
   checks.push([`pages/AddBook.jsx: ${token}`, addBook.includes(token)]);
+}
+
+// Patrons + add-patron + loans rebuild (Task 5): civic typography plus preserved behaviors.
+for (const token of ['font-serif', 'patrons_view']) {
+  checks.push([`pages/Patrons.jsx: ${token}`, patrons.includes(token)]);
+}
+for (const token of ['font-serif', '/api/qr/']) {
+  checks.push([`pages/AddPatron.jsx: ${token}`, addPatron.includes(token)]);
+}
+for (const token of ['font-serif', 'Overdue', 'check-in']) {
+  checks.push([`pages/Loans.jsx: ${token}`, loans.includes(token)]);
 }
 
 const failed = checks.filter(([, passed]) => !passed);

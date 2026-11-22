@@ -1,22 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
-  ArrowRight,
-  BookOpen,
-  Calendar,
+  AlertCircle,
   CheckCircle2,
   Clock,
   Eye,
-  Filter,
   History,
   RotateCcw,
   Search,
-  Sparkles,
-  Users,
   X,
 } from 'lucide-react';
 import { api } from '../api.js';
-import { Cover } from '../cover.jsx';
+import { cn } from '../lib/cn.js';
+import { Cover, hue, initials } from '../cover.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
@@ -32,6 +27,13 @@ import {
   TableCell,
 } from '../components/ui/table.jsx';
 
+const TABS = [
+  { key: '', label: 'All loans' },
+  { key: 'active', label: 'Active' },
+  { key: 'overdue', label: 'Overdue' },
+  { key: 'returned', label: 'Returned' },
+];
+
 const fmt = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 
 function getDueInfo(dueAt, returnAt) {
@@ -46,30 +48,50 @@ function getDueInfo(dueAt, returnAt) {
 
   if (diffDays < 0) {
     const daysLate = Math.abs(diffDays);
-    return {
-      text: `${daysLate} day${daysLate === 1 ? '' : 's'} overdue`,
-      variant: 'destructive',
-      status: 'Overdue',
-    };
+    return { text: `${daysLate} day${daysLate === 1 ? '' : 's'} overdue`, variant: 'destructive', status: 'Overdue' };
   }
-  if (diffDays === 0) {
-    return { text: 'Due today', variant: 'warning', status: 'Due Today' };
-  }
-  if (diffDays <= 3) {
-    return { text: `Due in ${diffDays} day${diffDays === 1 ? '' : 's'}`, variant: 'warning', status: 'Borrowed' };
-  }
+  if (diffDays === 0) return { text: 'Due today', variant: 'warning', status: 'Due Today' };
+  if (diffDays <= 3) return { text: `Due in ${diffDays} day${diffDays === 1 ? '' : 's'}`, variant: 'warning', status: 'Borrowed' };
   return { text: `Due in ${diffDays} days`, variant: 'neutral', status: 'Borrowed' };
+}
+
+const chipTone = {
+  destructive: 'border-destructive/30 bg-destructive/10 text-destructive',
+  warning: 'border-warning/30 bg-warning/10 text-warning',
+  success: 'border-success/30 bg-success/10 text-success',
+  neutral: 'border-line bg-canvas text-muted-foreground',
+};
+
+/* Flat genre-coloured spine for titles without an uploaded cover. */
+function SpineCover({ title, genre, src, size = 'sm' }) {
+  if (src) return <Cover title={title} size={size} src={src} />;
+  const h = hue(genre || title);
+  const dims = { sm: 'h-11 w-8 text-[10px]', md: 'h-20 w-14 text-sm' }[size] || 'h-11 w-8 text-[10px]';
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('inline-flex shrink-0 overflow-hidden rounded-sm border border-line shadow-xs', dims)}
+      style={{ backgroundColor: `hsl(${h} 32% 30%)`, color: `hsl(${h} 55% 92%)` }}
+    >
+      <span className="w-1.5 shrink-0" style={{ backgroundColor: `hsl(${h} 58% 48%)` }} />
+      <span className="flex flex-1 items-center justify-center font-semibold">{initials(title)}</span>
+    </span>
+  );
+}
+
+function Panel({ className, children }) {
+  return <section className={cn('min-w-0 rounded-md border border-line bg-surface p-5 shadow-card sm:p-6', className)}>{children}</section>;
 }
 
 function LoansTableSkeleton() {
   return (
-    <Table>
+    <Table className="min-w-[960px]" aria-busy="true" aria-label="Loading circulation records">
       <TableHeader>
         <TableRow>
           <TableHead>Borrower</TableHead>
-          <TableHead>Book Title & Copy</TableHead>
-          <TableHead>Checkout Date</TableHead>
-          <TableHead>Due Date / Timeline</TableHead>
+          <TableHead>Book &amp; copy</TableHead>
+          <TableHead>Checked out</TableHead>
+          <TableHead>Due date</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="text-right">Action</TableHead>
         </TableRow>
@@ -78,11 +100,11 @@ function LoansTableSkeleton() {
         {Array.from({ length: 6 }).map((_, i) => (
           <TableRow key={i}>
             <TableCell>
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-9 w-9 rounded-xl" />
+              <div className="flex items-center gap-2.5">
+                <Skeleton className="size-8 rounded-sm" />
                 <div className="space-y-1.5">
-                  <Skeleton className="h-4 w-28 rounded" />
-                  <Skeleton className="h-3 w-16 rounded font-mono" />
+                  <Skeleton className="h-4 w-28 rounded-sm" />
+                  <Skeleton className="h-3 w-16 rounded-sm" />
                 </div>
               </div>
             </TableCell>
@@ -90,20 +112,20 @@ function LoansTableSkeleton() {
               <div className="flex items-center gap-3">
                 <SkeletonCover size="sm" />
                 <div className="space-y-1.5">
-                  <Skeleton className="h-4 w-40 rounded" />
-                  <Skeleton className="h-3 w-20 rounded font-mono" />
+                  <Skeleton className="h-4 w-40 rounded-sm" />
+                  <Skeleton className="h-3 w-20 rounded-sm" />
                 </div>
               </div>
             </TableCell>
-            <TableCell><Skeleton className="h-4 w-24 rounded" /></TableCell>
+            <TableCell><Skeleton className="h-4 w-24 rounded-sm" /></TableCell>
             <TableCell>
               <div className="space-y-1.5">
-                <Skeleton className="h-4 w-24 rounded" />
+                <Skeleton className="h-4 w-24 rounded-sm" />
                 <Skeleton className="h-5 w-24 rounded-full" />
               </div>
             </TableCell>
             <TableCell><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
-            <TableCell className="text-right"><Skeleton className="h-8 w-20 rounded-xl ml-auto" /></TableCell>
+            <TableCell className="text-right"><Skeleton className="ml-auto h-8 w-24 rounded-sm" /></TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -118,30 +140,29 @@ export default function Loans() {
   const [q, setQ] = useState('');
   const [counts, setCounts] = useState({ all: 0, active: 0, overdue: 0, returned: 0 });
   const [actionBusy, setActionBusy] = useState(null);
-  const [confirmLoan, setConfirmLoan] = useState(null);
-  const [detailLoan, setDetailLoan] = useState(null); // ponytail: selected loan for details dialog
-  const [patronMap, setPatronMap] = useState({}); // ponytail: code->name fallback if loans payload lacks patronName
+  const [notice, setNotice] = useState(null);
+  const [detailLoan, setDetailLoan] = useState(null);
+  const [patronMap, setPatronMap] = useState({});
   const nameFor = (l) => l?.patronName || patronMap[l?.patronCode] || l?.patronCode;
 
-  const load = (status) => {
-    setLoading(true);
+  const fetchLoans = (status) => {
     let url = '/api/loans';
     if (status === 'active') url = '/api/loans?status=active';
     else if (status === 'overdue') url = '/api/loans?status=overdue';
 
-    api(url)
+    return api(url)
       .then((d) => {
         if (Array.isArray(d)) {
-          if (status === 'returned') {
-            setRows(d.filter((l) => Boolean(l.returnAt)));
-          } else {
-            setRows(d);
-          }
+          setRows(status === 'returned' ? d.filter((l) => Boolean(l.returnAt)) : d);
         }
         setF(status);
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => {});
+  };
+
+  const load = (status) => {
+    setLoading(true);
+    fetchLoans(status).finally(() => setLoading(false));
   };
 
   const refreshCounts = () => {
@@ -154,46 +175,51 @@ export default function Loans() {
         const allList = Array.isArray(all) ? all : [];
         const activeList = Array.isArray(active) ? active : [];
         const odList = Array.isArray(od) ? od : [];
-        const returnedList = allList.filter((l) => Boolean(l.returnAt));
-
         setCounts({
           all: allList.length,
           active: activeList.length,
           overdue: odList.length,
-          returned: returnedList.length,
+          returned: allList.filter((l) => Boolean(l.returnAt)).length,
         });
       })
       .catch(() => {});
   };
 
   useEffect(() => {
-    load('');
+    fetchLoans('').finally(() => setLoading(false));
     refreshCounts();
     api('/api/patrons').then((d) => {
       if (Array.isArray(d)) setPatronMap(Object.fromEntries(d.map((p) => [p.code, p.name])));
     }).catch(() => {});
   }, []);
 
+  // One-click check-in: the button closes the loan immediately, then the tab counts refresh.
   const handleReturn = async (loan) => {
     if (!loan.patronCode || !loan.copyCode) return;
     setActionBusy(loan.id);
+    setNotice(null);
     try {
       await api('/api/circulation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          patronCode: loan.patronCode,
-          copyCode: loan.copyCode,
-          action: 'return',
-        }),
+        body: JSON.stringify({ patronCode: loan.patronCode, copyCode: loan.copyCode, action: 'return' }),
       });
-      setActionBusy(null);
-      setConfirmLoan(null);
+      setNotice({ ok: true, text: `Checked in ${loan.title || loan.copyCode}.` });
       load(f);
       refreshCounts();
-    } catch {
+    } catch (err) {
+      setNotice({
+        ok: false,
+        text: err.message === 'unreachable' ? 'Cannot reach the server at localhost:4000.' : (err.message || 'Could not check in this copy.'),
+      });
+    } finally {
       setActionBusy(null);
     }
+  };
+
+  const switchTab = (status) => {
+    setNotice(null);
+    load(status);
   };
 
   const list = rows.filter((l) => {
@@ -202,95 +228,82 @@ export default function Loans() {
   });
 
   return (
-    <div className="space-y-6">
-      {/* Top Header Banner */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-border/70 bg-gradient-to-r from-card via-card to-primary/5 p-6 shadow-card sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-primary" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-              Circulation Activity & Tracking
-            </span>
+    <div className="space-y-6 text-ink">
+      {/* Masthead — the page's single serif moment. */}
+      <header className="rounded-md border border-line bg-surface p-5 shadow-card sm:p-6">
+        <p className="text-xs font-semibold uppercase tracking-wider text-accent">Circulation activity &amp; tracking</p>
+        <h1 className="mt-1.5 font-serif text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-[2rem]">Borrowing activity log</h1>
+        <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+          Monitor circulation records, watch approaching due dates, and check in returned copies in one click.
+        </p>
+      </header>
+
+      {/* Status tabs with live counts + search. */}
+      <Panel className="space-y-4 p-4 sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-1 rounded-sm border border-line bg-canvas p-1" role="tablist" aria-label="Loan status">
+            {TABS.map((tab) => {
+              const active = f === tab.key;
+              return (
+                <button
+                  key={tab.key || 'all'}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => switchTab(tab.key)}
+                  className={cn(
+                    'rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors active:scale-[0.98]',
+                    active
+                      ? tab.key === 'overdue'
+                        ? 'bg-surface text-destructive shadow-xs'
+                        : tab.key === 'returned'
+                        ? 'bg-surface text-success shadow-xs'
+                        : 'bg-surface text-accent shadow-xs'
+                      : 'text-muted-foreground hover:text-ink'
+                  )}
+                >
+                  {tab.label} ({counts[tab.key || 'all'] || 0})
+                </button>
+              );
+            })}
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Borrowing Activity Log
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Monitor circulation records, track upcoming due dates, and process fast check-ins
-          </p>
+          <div className="relative w-full lg:max-w-sm">
+            <Input placeholder="Search patron, title, or barcode…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+            {q && (
+              <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-2.5 top-2.5 text-muted-foreground transition-colors hover:text-accent">
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </Panel>
 
-      {/* Filter Tabs and Search Toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card md:flex-row md:items-center md:justify-between">
-        {/* Status Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border/70 bg-muted/40 p-1">
-          <button
-            onClick={() => load('')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.97] ${
-              f === '' ? 'bg-card text-foreground font-bold shadow-xs' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            All Loans ({counts.all})
-          </button>
-          <button
-            onClick={() => load('active')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.97] ${
-              f === 'active' ? 'bg-card text-primary font-bold shadow-xs' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Active ({counts.active})
-          </button>
-          <button
-            onClick={() => load('overdue')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.97] ${
-              f === 'overdue' ? 'bg-card text-rose-600 dark:text-rose-400 font-bold shadow-xs' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Overdue ({counts.overdue})
-          </button>
-          <button
-            onClick={() => load('returned')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.97] ${
-              f === 'returned' ? 'bg-card text-emerald-600 dark:text-emerald-400 font-bold shadow-xs' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Returned ({counts.returned})
-          </button>
-        </div>
-
-        {/* Search Bar */}
-        <div className="relative flex-1 max-w-sm">
-          <Input
-            placeholder="Search by patron code, title, or barcode…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="pl-9 text-sm"
-          />
-          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          {q && (
-            <button
-              onClick={() => setQ('')}
-              className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
+      {notice && (
+        <div
+          role="status"
+          className={cn(
+            'flex items-center gap-2 rounded-sm border px-3 py-2 text-xs',
+            notice.ok ? 'border-success/30 bg-success/10 text-success' : 'border-destructive/30 bg-destructive/10 text-destructive'
           )}
+        >
+          {notice.ok ? <CheckCircle2 className="size-4" /> : <AlertCircle className="size-4" />}
+          {notice.text}
         </div>
-      </div>
+      )}
 
-      {/* Main Loans Activity Table */}
-      <div className="rounded-3xl border border-border/70 bg-card shadow-card overflow-hidden animate-in fade-in duration-200">
+      {/* Circulation table */}
+      <div className="animate-fade-in overflow-hidden rounded-md border border-line bg-surface shadow-card">
         {loading ? (
           <LoansTableSkeleton />
         ) : list.length > 0 ? (
-          <Table>
+          <Table className="min-w-[960px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Borrower</TableHead>
-                <TableHead>Book Title & Copy</TableHead>
-                <TableHead>Checkout Date</TableHead>
-                <TableHead>Due Date / Timeline</TableHead>
+                <TableHead>Book &amp; copy</TableHead>
+                <TableHead>Checked out</TableHead>
+                <TableHead>Due date</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
@@ -298,93 +311,61 @@ export default function Loans() {
             <TableBody>
               {list.map((l) => {
                 const dueInfo = getDueInfo(l.dueAt, l.returnAt);
-                const isOverdue = !l.returnAt && new Date(l.dueAt) < new Date();
                 return (
                   <TableRow key={l.id} className="group">
                     <TableCell>
                       <div className="flex items-center gap-2.5">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary font-mono text-xs font-bold">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-line bg-accent-soft font-mono text-[11px] font-bold text-accent">
                           {(l.patronCode || 'P').slice(-2)}
                         </span>
-                        <div>
-                          <p className="text-xs font-bold text-foreground">
-                            {nameFor(l)}
-                          </p>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-ink">{nameFor(l)}</p>
                           <p className="font-mono text-[11px] text-muted-foreground">{l.patronCode}</p>
                         </div>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-3 max-w-[320px]">
-                        <Cover title={l.title} size="md" />
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-foreground text-sm group-hover:text-primary transition-colors">
-                            {l.title || l.copyCode}
-                          </p>
-                          <p className="font-mono text-xs text-muted-foreground">
-                            {l.copyCode}
-                          </p>
+                      <div className="flex items-center gap-3">
+                        <SpineCover title={l.title} genre={l.genre} />
+                        <div className="min-w-0 max-w-[260px]">
+                          <p className="truncate text-sm font-semibold text-ink transition-colors group-hover:text-accent" title={l.title || l.copyCode}>{l.title || l.copyCode}</p>
+                          <p className="font-mono text-xs text-muted-foreground">{l.copyCode}</p>
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                      {fmt(l.checkoutAt)}
-                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{fmt(l.checkoutAt)}</TableCell>
                     <TableCell>
                       <div className="space-y-1">
-                        <p className="text-xs font-medium text-foreground whitespace-nowrap">
-                          {fmt(l.dueAt)}
+                        <p className="flex items-center gap-1 whitespace-nowrap text-xs font-medium text-ink">
+                          <Clock className="size-3 text-muted-foreground" /> {fmt(l.dueAt)}
                         </p>
-                        <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            dueInfo.variant === 'destructive'
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                              : dueInfo.variant === 'warning'
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                              : dueInfo.variant === 'success'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : 'bg-muted text-muted-foreground'
-                          }`}
-                        >
+                        <span className={cn('inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap', chipTone[dueInfo.variant] || chipTone.neutral)}>
                           {dueInfo.text}
                         </span>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        variant={
-                          l.returnAt
-                            ? 'success'
-                            : isOverdue
-                            ? 'destructive'
-                            : 'default'
-                        }
-                        
-                      >
-                        {l.returnAt ? 'Returned' : isOverdue ? 'Overdue' : 'On Loan'}
+                      <Badge variant={dueInfo.variant === 'destructive' ? 'destructive' : dueInfo.variant === 'success' ? 'success' : 'warning'} statusDot>
+                        {dueInfo.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setDetailLoan(l)}
-                          className="h-8 rounded-lg px-2.5 text-xs shadow-xs"
-                        >
-                          <Eye className="mr-1.5 h-3.5 w-3.5" />
-                          Details
+                        <Button size="sm" variant="ghost" onClick={() => setDetailLoan(l)} aria-label={`Details for ${l.title || l.copyCode}`}>
+                          <Eye className="size-3.5 text-accent" />
+                          <span className="sr-only">Details</span>
                         </Button>
                         {!l.returnAt && (
                           <Button
                             size="sm"
                             variant="outline"
                             disabled={actionBusy === l.id}
-                            onClick={() => setConfirmLoan(l)}
-                            className="h-8 rounded-lg px-2.5 text-xs shadow-xs hover:border-emerald-500 hover:text-emerald-600"
+                            onClick={() => handleReturn(l)}
+                            aria-label={`One-click check-in for ${l.title || l.copyCode}`}
+                            title="One-click check-in"
                           >
-                            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                            {actionBusy === l.id ? 'Returning…' : 'Check In'}
+                            <RotateCcw className="size-3.5 text-accent" />
+                            {actionBusy === l.id ? 'Checking in…' : 'Check in'}
                           </Button>
                         )}
                       </div>
@@ -395,74 +376,60 @@ export default function Loans() {
             </TableBody>
           </Table>
         ) : (
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <EmptyState
               icon={History}
               title="No circulation records found"
-              description="No active loans match the selected filter criteria."
-              actionText="Reset Filter"
-              onAction={() => {
-                load('');
-                setQ('');
-              }}
+              description="No loans match the selected status tab or search. Reset the filters to see the full activity log."
+              actionText="Reset filters"
+              onAction={() => { switchTab(''); setQ(''); }}
             />
           </div>
         )}
       </div>
 
-      <Dialog open={!!confirmLoan} onClose={() => setConfirmLoan(null)}>
-        {confirmLoan && (
-          <div className="space-y-4">
-            <div className="border-b border-border/70 pb-3">
-              <h3 className="text-base font-bold text-foreground">Check in this book?</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">The loan closes now and the copy returns to Available.</p>
-            </div>
-            <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
-              <dt className="text-muted-foreground">Book</dt><dd className="font-semibold">{confirmLoan.title || confirmLoan.copyCode}</dd>
-              <dt className="text-muted-foreground">Copy</dt><dd className="font-mono text-xs">{confirmLoan.copyCode}</dd>
-              <dt className="text-muted-foreground">Patron</dt><dd className="font-mono text-xs">{confirmLoan.patronCode}</dd>
-            </dl>
-            <div className="flex items-center justify-end gap-2.5 border-t border-border/50 pt-3">
-              <Button type="button" variant="outline" onClick={() => setConfirmLoan(null)} className="rounded-xl">
-                Cancel
-              </Button>
-              <Button onClick={() => handleReturn(confirmLoan)} disabled={actionBusy === confirmLoan.id} className="rounded-xl shadow-primary-sm">
-                {actionBusy === confirmLoan.id ? 'Returning…' : 'Confirm Check In'}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Dialog>
-
+      {/* Loan details */}
       <Dialog open={!!detailLoan} onClose={() => setDetailLoan(null)}>
         {detailLoan && (
-          <div className="space-y-4">
-            <div className="border-b border-border/70 pb-3">
-              <h3 className="text-base font-bold text-foreground">Circulation Details</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">Borrowed book, borrower, and loan dates.</p>
+          <div className="max-h-[calc(100vh-5rem)] space-y-4 overflow-y-auto pr-1">
+            <div className="border-b border-line pb-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-accent">Circulation details</p>
+              <h2 className="mt-1 text-sm font-bold text-ink">Borrowed book, borrower, and loan dates</h2>
             </div>
             <div className="flex items-center gap-3">
-              <Cover title={detailLoan.title} size="md" />
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-foreground">{detailLoan.title || detailLoan.copyCode}</p>
+              <SpineCover title={detailLoan.title} genre={detailLoan.genre} size="md" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink">{detailLoan.title || detailLoan.copyCode}</p>
                 <p className="font-mono text-xs text-muted-foreground">{detailLoan.copyCode}</p>
               </div>
-              <span className="ml-auto">
-                <Badge variant={detailLoan.returnAt ? 'success' : 'default'}>
-                  {detailLoan.returnAt ? 'Returned' : 'On Loan'}
-                </Badge>
-              </span>
+              <Badge variant={detailLoan.returnAt ? 'success' : getDueInfo(detailLoan.dueAt).variant === 'destructive' ? 'destructive' : 'warning'} statusDot>
+                {detailLoan.returnAt ? 'Returned' : getDueInfo(detailLoan.dueAt).status}
+              </Badge>
             </div>
-            <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
-              <dt className="text-muted-foreground">Borrower</dt><dd className="font-semibold">{nameFor(detailLoan)}</dd>
-              <dt className="text-muted-foreground">Borrowed</dt><dd>{fmt(detailLoan.checkoutAt)}</dd>
-              <dt className="text-muted-foreground">Due</dt><dd>{fmt(detailLoan.dueAt)}</dd>
-              <dt className="text-muted-foreground">Returned</dt><dd>{detailLoan.returnAt ? fmt(detailLoan.returnAt) : 'Not yet returned'}</dd>
+            <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 rounded-sm border border-line bg-canvas p-4 text-xs sm:grid-cols-[130px_1fr]">
+              <dt className="text-muted-foreground">Borrower</dt><dd className="font-semibold text-ink">{nameFor(detailLoan)}</dd>
+              <dt className="text-muted-foreground">Borrowed</dt><dd className="text-ink">{fmt(detailLoan.checkoutAt)}</dd>
+              <dt className="text-muted-foreground">Due</dt><dd className="text-ink">{fmt(detailLoan.dueAt)}</dd>
+              <dt className="text-muted-foreground">Timeline</dt>
+              <dd>
+                <span className={cn('inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold', chipTone[getDueInfo(detailLoan.dueAt, detailLoan.returnAt).variant])}>
+                  {getDueInfo(detailLoan.dueAt, detailLoan.returnAt).text}
+                </span>
+              </dd>
+              <dt className="text-muted-foreground">Returned</dt><dd className="text-ink">{detailLoan.returnAt ? fmt(detailLoan.returnAt) : 'Not yet returned'}</dd>
             </dl>
-            <div className="flex items-center justify-end border-t border-border/50 pt-3">
-              <Button type="button" variant="outline" onClick={() => setDetailLoan(null)} className="rounded-xl">
-                Close
-              </Button>
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+              {!detailLoan.returnAt && (
+                <Button
+                  variant="outline"
+                  disabled={actionBusy === detailLoan.id}
+                  onClick={() => { handleReturn(detailLoan); setDetailLoan(null); }}
+                  aria-label="One-click check-in"
+                >
+                  <RotateCcw className="size-4 text-accent" /> Check in
+                </Button>
+              )}
+              <Button variant="outline" onClick={() => setDetailLoan(null)}>Close</Button>
             </div>
           </div>
         )}
