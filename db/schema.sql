@@ -1,11 +1,90 @@
-CREATE DATABASE LibraryDB;
-GO
+-- db/schema.sql — consolidated MariaDB 10.11 schema for LibraryDB.
+-- Replaces the legacy base schema plus migrate-condition.sql,
+-- migrate-condition-note.sql, migrate-cover.sql, migrate-patron-intake.sql
+-- and migrate-profile.sql. The migrate-*.sql files remain as historical artifacts.
+CREATE DATABASE IF NOT EXISTS LibraryDB CHARACTER SET utf8mb4;
 USE LibraryDB;
-GO
-CREATE TABLE Users (id INT IDENTITY PRIMARY KEY, username NVARCHAR(50) UNIQUE NOT NULL, hash NVARCHAR(200) NOT NULL, role NVARCHAR(10) NOT NULL CHECK (role IN ('admin','staff')));
-CREATE TABLE Patrons (id INT IDENTITY PRIMARY KEY, code NVARCHAR(20) UNIQUE NOT NULL, name NVARCHAR(100) NOT NULL, contact NVARCHAR(100), active BIT NOT NULL DEFAULT 1);
-CREATE TABLE Books (id INT IDENTITY PRIMARY KEY, title NVARCHAR(200) NOT NULL, author NVARCHAR(100) NOT NULL, genre NVARCHAR(50) NOT NULL, classification NVARCHAR(50));
-CREATE TABLE BookCopies (id INT IDENTITY PRIMARY KEY, copyCode NVARCHAR(20) UNIQUE NOT NULL, bookId INT NOT NULL REFERENCES Books(id), status NVARCHAR(10) NOT NULL DEFAULT 'Available' CHECK (status IN ('Available','Borrowed')));
-CREATE TABLE Loans (id INT IDENTITY PRIMARY KEY, patronId INT NOT NULL REFERENCES Patrons(id), copyId INT NOT NULL REFERENCES BookCopies(id), checkoutAt DATETIME2 NOT NULL DEFAULT SYSDATETIME(), dueAt DATETIME2 NOT NULL, returnAt DATETIME2 NULL);
-CREATE INDEX IX_Loans_patron ON Loans(patronId); CREATE INDEX IX_Loans_copy ON Loans(copyId);
-CREATE TABLE Logs (id INT IDENTITY PRIMARY KEY, at DATETIME2 NOT NULL DEFAULT SYSDATETIME(), action NVARCHAR(50) NOT NULL, detail NVARCHAR(400), ms INT);
+
+CREATE TABLE Users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) CHARACTER SET utf8mb4 UNIQUE NOT NULL,
+  hash VARCHAR(200) CHARACTER SET utf8mb4 NOT NULL,
+  role VARCHAR(10) CHARACTER SET utf8mb4 NOT NULL,
+  CONSTRAINT CK_Users_role CHECK (role IN ('admin','staff')),
+  firstName VARCHAR(50) CHARACTER SET utf8mb4,
+  middleName VARCHAR(50) CHARACTER SET utf8mb4,
+  lastName VARCHAR(50) CHARACTER SET utf8mb4,
+  dob DATE,
+  email VARCHAR(100) CHARACTER SET utf8mb4,
+  phone VARCHAR(30) CHARACTER SET utf8mb4,
+  addrStreet VARCHAR(120) CHARACTER SET utf8mb4,
+  addrBarangay VARCHAR(80) CHARACTER SET utf8mb4,
+  addrCity VARCHAR(80) CHARACTER SET utf8mb4,
+  addrProvince VARCHAR(80) CHARACTER SET utf8mb4,
+  addrPostal VARCHAR(10) CHARACTER SET utf8mb4,
+  avatar LONGTEXT,
+  totpSecret VARCHAR(100) CHARACTER SET utf8mb4,
+  totpEnabled TINYINT(1) NOT NULL DEFAULT 0,
+  accent VARCHAR(7) CHARACTER SET utf8mb4
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE Patrons (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(20) CHARACTER SET utf8mb4 UNIQUE NOT NULL,
+  name VARCHAR(100) CHARACTER SET utf8mb4 NOT NULL,
+  contact VARCHAR(100) CHARACTER SET utf8mb4,
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  firstName VARCHAR(100) CHARACTER SET utf8mb4,
+  middleName VARCHAR(100) CHARACTER SET utf8mb4,
+  lastName VARCHAR(100) CHARACTER SET utf8mb4,
+  email VARCHAR(100) CHARACTER SET utf8mb4,
+  contact2 VARCHAR(100) CHARACTER SET utf8mb4,
+  addrStreet VARCHAR(100) CHARACTER SET utf8mb4,
+  addrBarangay VARCHAR(100) CHARACTER SET utf8mb4,
+  addrCity VARCHAR(100) CHARACTER SET utf8mb4,
+  addrProvince VARCHAR(100) CHARACTER SET utf8mb4,
+  addrPostal VARCHAR(20) CHARACTER SET utf8mb4,
+  avatar LONGTEXT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE Books (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(200) CHARACTER SET utf8mb4 NOT NULL,
+  author VARCHAR(100) CHARACTER SET utf8mb4 NOT NULL,
+  genre VARCHAR(50) CHARACTER SET utf8mb4 NOT NULL,
+  classification VARCHAR(50) CHARACTER SET utf8mb4,
+  cover LONGTEXT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE BookCopies (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  copyCode VARCHAR(20) CHARACTER SET utf8mb4 UNIQUE NOT NULL,
+  bookId INT NOT NULL,
+  status VARCHAR(10) CHARACTER SET utf8mb4 NOT NULL DEFAULT 'Available',
+  CONSTRAINT CK_BookCopies_status CHECK (status IN ('Available','Borrowed')),
+  `condition` VARCHAR(10) CHARACTER SET utf8mb4 NOT NULL DEFAULT 'Good',
+  CONSTRAINT CK_BookCopies_condition CHECK (`condition` IN ('Good','Worn','Damaged')),
+  conditionNote VARCHAR(500) CHARACTER SET utf8mb4 NULL,
+  CONSTRAINT FK_BookCopies_book FOREIGN KEY (bookId) REFERENCES Books(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE Loans (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  patronId INT NOT NULL,
+  copyId INT NOT NULL,
+  checkoutAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  dueAt DATETIME NOT NULL,
+  returnAt DATETIME NULL,
+  KEY IX_Loans_patron (patronId),
+  KEY IX_Loans_copy (copyId),
+  CONSTRAINT FK_Loans_patron FOREIGN KEY (patronId) REFERENCES Patrons(id),
+  CONSTRAINT FK_Loans_copy FOREIGN KEY (copyId) REFERENCES BookCopies(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE Logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  `at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  action VARCHAR(50) CHARACTER SET utf8mb4 NOT NULL,
+  detail VARCHAR(400) CHARACTER SET utf8mb4,
+  ms INT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
