@@ -7,7 +7,10 @@ const jwt = require('jsonwebtoken');
 const QRCode = require('qrcode');
 const { authenticator } = require('otplib');
 const { getPool, getTransaction } = require('./db');
-const { recommend } = require('./recommender');
+const { recommendWithModel, loadModel } = require('./ml-recommender');
+// Read the artifact once at startup. Production never starts Python, and a
+// missing/corrupt artifact yields null so recommendWithModel uses the baseline.
+const model = loadModel();
 const app = express();
 app.use(cors()); app.use(express.json({ limit: '1mb' })); // ponytail: covers send ~150KB base64 bodies; default 100KB would 413 them
 const auth = (req, res, next) => {
@@ -163,8 +166,10 @@ async function buildRecs(tx, patronId, scannedBookId) {
   const [pop] = await tx.conn.query('SELECT b.id AS id, COUNT(l.id) AS n FROM Books b LEFT JOIN BookCopies c ON c.bookId=b.id LEFT JOIN Loans l ON l.copyId=c.id GROUP BY b.id');
   const coMap = Object.fromEntries(co.map((x) => [x.id, x.n]));
   const popMap = Object.fromEntries(pop.map((x) => [x.id, x.n]));
-  const scanned = cat.find((b) => b.id === scannedBookId) || null;
-  return recommend(hist, scanned, cat, coMap, popMap, 5).map((id) => ({ id, title: cat.find((b) => b.id === id).title }));
+  // Keep the co-borrow/popularity SQL above: recommendWithModel uses it for the
+  // baseline fallback when the artifact is missing or has no vector for a patron.
+  const ids = recommendWithModel({ patronId, scannedBookId, catalog: cat, historyIds: hist, model, k: 5, coBorrow: coMap, popularity: popMap });
+  return ids.map((id) => ({ id, title: cat.find((b) => b.id === id).title }));
 }
 app.post('/api/circulation', auth, async (req, res) => {
   const t0 = Date.now();
