@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  BookOpen,
   Command,
   Library,
   LogOut,
@@ -13,9 +12,10 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { NAV } from "./Sidebar.jsx";
-import { Dialog } from "../components/ui/dialog.jsx";
-import { Button } from "../components/ui/button.jsx";
+import { NAV } from './Sidebar.jsx';
+import { Dialog } from '../components/ui/dialog.jsx';
+import { Button } from '../components/ui/button.jsx';
+import { Input } from '../components/ui/input.jsx';
 
 export function Navbar({ sidebarOpen, setSidebarOpen, theme, setTheme, onLogout }) {
   const [q, setQ] = useState('');
@@ -66,13 +66,13 @@ export function Navbar({ sidebarOpen, setSidebarOpen, theme, setTheme, onLogout 
   }, []);
 
   return (
-    <nav className="glass fixed top-0 z-30 w-full border-b border-border/70 backdrop-blur-md bg-background/85 shadow-subtle">
+    <nav className="glass fixed top-0 z-30 w-full border-b border-line shadow-soft">
       <div className="flex h-16 items-center justify-between px-4 sm:px-6">
-        {/* Left: Mobile hamburger + Brand */}
+        {/* Mobile hamburger + wordmark */}
         <div className="flex min-w-0 shrink-0 items-center gap-3">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="rounded-xl p-2 text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors lg:hidden"
+            className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-ink lg:hidden"
             aria-label="Toggle navigation drawer"
           >
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -80,80 +80,75 @@ export function Navbar({ sidebarOpen, setSidebarOpen, theme, setTheme, onLogout 
 
           <div
             onClick={() => nav('/desk')}
-            className="flex items-center gap-2.5 cursor-pointer select-none group"
+            className="flex cursor-pointer select-none items-center gap-2.5"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-primary-sm transition-transform duration-200 group-hover:scale-105">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-accent-foreground shadow-primary-sm transition-transform duration-150 hover:scale-105">
               <Library className="h-5 w-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold tracking-tight text-foreground">
-                  STO. TOMAS
-                </span>
-                <span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-primary/10 text-primary">
-                  LIBRARY
-                </span>
-              </div>
-              <p className="hidden text-[10px] text-muted-foreground sm:block tracking-wide">
+            <div className="leading-none">
+              <span className="block font-serif text-base font-semibold tracking-tight text-ink">
+                Sto. Tomas Library
+              </span>
+              <span className="mt-1 hidden text-[10px] font-medium uppercase tracking-wider text-muted-foreground sm:block">
                 Dual-QR Circulation Console
-              </p>
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Center: Command Search Pill */}
+        {/* Quick-jump trigger */}
         <button
           onClick={() => setSearchOpen(true)}
-          className="mx-4 hidden h-10 w-full min-w-0 max-w-lg flex-1 items-center justify-between rounded-full border border-border/80 bg-muted/40 px-4 text-sm text-muted-foreground transition-all duration-150 hover:border-primary/40 hover:bg-muted/70 md:flex"
+          className="mx-4 hidden h-10 w-full min-w-0 max-w-lg flex-1 items-center justify-between rounded-md border border-line bg-canvas/70 px-4 text-sm text-muted-foreground transition-colors hover:border-accent/40 hover:bg-accent-soft/60 md:flex"
         >
           <span className="flex items-center gap-2.5">
-            <Search className="h-4 w-4 text-muted-foreground/80" />
-            <span className="text-xs font-medium">Quick jump or search pages…</span>
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <span className="text-xs font-medium">Quick jump to a page…</span>
           </span>
-          <kbd className="flex items-center gap-1 rounded-md border border-border/80 bg-background px-2 py-0.5 text-[10px] font-semibold text-muted-foreground shadow-xs">
+          <kbd className="flex items-center gap-1 rounded-sm border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted-foreground shadow-xs">
             <Command className="h-3 w-3" /> K
           </kbd>
         </button>
 
-        {/* Right: Theme Toggle & Staff Avatar Profile */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Theme toggle + staff dropdown */}
+        <div className="flex shrink-0 items-center gap-2.5">
           <button
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/70 text-muted-foreground transition-all duration-150 hover:bg-muted hover:text-foreground hover:border-primary/30"
+            className="flex h-9 w-9 items-center justify-center rounded-md border border-line text-ink transition-colors hover:bg-accent-soft"
             aria-label="Toggle color theme"
           >
             {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-amber-400 transition-transform hover:rotate-45" />
+              <Sun className="h-4 w-4" />
             ) : (
-              <Moon className="h-4 w-4 text-slate-700 transition-transform hover:-rotate-12" />
+              <Moon className="h-4 w-4" />
             )}
           </button>
 
-          {/* User profile dropdown */}
           <div className="relative" ref={profileRef}>
             <button
               onClick={() => setProfileOpen(!profileOpen)}
-              className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-card/60 px-2.5 py-1.5 shadow-xs transition-all duration-150 hover:border-border hover:bg-muted/80"
+              aria-label="Open staff menu"
+              className="flex items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-1.5 shadow-xs transition-colors hover:bg-accent-soft"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold text-xs">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-xs font-bold text-accent-foreground">
                 {(me.username || 'S')[0].toUpperCase()}
               </span>
-              <span className="hidden max-w-[120px] truncate text-xs font-semibold text-foreground sm:block">
+              <span className="hidden max-w-[120px] truncate text-xs font-semibold text-ink sm:block">
                 {me.username || 'Staff'}
               </span>
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 z-50 mt-2.5 w-60 overflow-hidden rounded-2xl border border-border/80 bg-card p-1.5 shadow-float animate-in fade-in zoom-in-95 duration-100">
-                <div className="px-3 py-2.5 border-b border-border/50">
-                  <p className="text-xs font-semibold text-foreground truncate">
+              <div className="absolute right-0 z-50 mt-2.5 w-60 overflow-hidden rounded-md border border-line bg-surface p-1.5 shadow-elevated animate-in fade-in zoom-in-95 duration-100">
+                <div className="border-b border-line px-3 py-2.5">
+                  <p className="truncate text-xs font-semibold text-ink">
                     {me.username || 'Desk Officer'}
                   </p>
                   <p className="text-[11px] text-muted-foreground">Municipal Library Staff</p>
                 </div>
-                <div className="p-1 space-y-0.5">
+                <div className="space-y-0.5 p-1">
                   <button
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                    className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-accent-soft"
                     onClick={() => {
                       setProfileOpen(false);
                       nav('/profile');
@@ -163,7 +158,7 @@ export function Navbar({ sidebarOpen, setSidebarOpen, theme, setTheme, onLogout 
                     Profile Details
                   </button>
                   <button
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                    className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-accent-soft"
                     onClick={() => {
                       setProfileOpen(false);
                       nav('/settings');
@@ -173,9 +168,9 @@ export function Navbar({ sidebarOpen, setSidebarOpen, theme, setTheme, onLogout 
                     System Settings
                   </button>
                 </div>
-                <div className="p-1 border-t border-border/50">
+                <div className="border-t border-line p-1">
                   <button
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 transition-colors hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                    className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10"
                     onClick={() => {
                       setProfileOpen(false);
                       setLogoutConfirm(true);
@@ -191,16 +186,16 @@ export function Navbar({ sidebarOpen, setSidebarOpen, theme, setTheme, onLogout 
         </div>
       </div>
 
-      {/* Quick Search Dialog */}
+      {/* Quick-jump dialog */}
       <Dialog open={searchOpen} onClose={() => setSearchOpen(false)}>
-        <div className="flex items-center gap-3 border-b border-border/70 pb-3">
+        <div className="flex items-center gap-3 border-b border-line pb-3">
           <Search className="h-4 w-4 text-muted-foreground" />
-          <input
+          <Input
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Type page name to navigate…"
-            className="w-full bg-transparent text-sm font-semibold outline-none placeholder:text-muted-foreground"
+            placeholder="Type a page name to jump to…"
+            className="h-auto border-0 bg-transparent px-0 text-sm font-semibold text-ink shadow-none focus-visible:border-0 focus-visible:ring-0"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && results[0]) {
                 setSearchOpen(false);
@@ -209,7 +204,7 @@ export function Navbar({ sidebarOpen, setSidebarOpen, theme, setTheme, onLogout 
             }}
           />
         </div>
-        <div className="max-h-[50vh] overflow-y-auto pt-2 space-y-1">
+        <div className="custom-scrollbar max-h-[50vh] space-y-1 overflow-y-auto pt-2">
           {results.map((r) => (
             <button
               key={r.to}
@@ -217,38 +212,40 @@ export function Navbar({ sidebarOpen, setSidebarOpen, theme, setTheme, onLogout 
                 setSearchOpen(false);
                 nav(r.to);
               }}
-              className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-primary/10 hover:text-primary group"
+              className="group flex w-full items-center justify-between rounded-md px-3.5 py-2.5 text-left transition-colors hover:bg-accent-soft"
             >
-              <div className="flex items-center gap-3">
-                <r.Icon className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                <span className="font-medium text-foreground group-hover:text-primary">
-                  {r.label}
-                </span>
-              </div>
-              <span className="text-[11px] text-muted-foreground font-mono">{r.to}</span>
+              <span className="flex items-center gap-3">
+                <r.Icon className="h-4 w-4 text-muted-foreground group-hover:text-accent" />
+                <span className="text-sm font-medium text-ink group-hover:text-accent">{r.label}</span>
+              </span>
+              <span className="font-mono text-[11px] text-muted-foreground">{r.to}</span>
             </button>
           ))}
           {results.length === 0 && (
-            <p className="py-8 text-center text-xs text-muted-foreground">
-              No matching pages found.
-            </p>
+            <p className="py-8 text-center text-xs text-muted-foreground">No matching pages found.</p>
           )}
         </div>
       </Dialog>
 
+      {/* Sign-out confirmation */}
       <Dialog open={logoutConfirm} onClose={() => setLogoutConfirm(false)}>
         <div className="space-y-4">
-          <div className="border-b border-border/70 pb-3">
-            <h3 className="text-base font-bold text-foreground">Sign out?</h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">You will need to sign in again to use the circulation desk.</p>
+          <div className="border-b border-line pb-3">
+            <h3 className="text-base font-semibold text-ink">Sign out?</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              You will need to sign in again to use the circulation desk.
+            </p>
           </div>
           <div className="flex items-center justify-end gap-2.5 pt-1">
-            <Button type="button" variant="outline" onClick={() => setLogoutConfirm(false)} className="rounded-xl">
+            <Button variant="outline" onClick={() => setLogoutConfirm(false)}>
               Cancel
             </Button>
             <Button
-              onClick={() => { setLogoutConfirm(false); onLogout(); }}
-              className="rounded-xl bg-destructive text-white shadow-xs hover:bg-destructive/90"
+              variant="destructive"
+              onClick={() => {
+                setLogoutConfirm(false);
+                onLogout();
+              }}
             >
               <LogOut className="mr-2 h-4 w-4" />
               Sign Out

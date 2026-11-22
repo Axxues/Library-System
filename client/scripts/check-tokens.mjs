@@ -7,6 +7,11 @@ const read = (relativePath) =>
 const css = read('../src/index.css');
 const tailwindConfig = read('../tailwind.config.js');
 
+const layoutFiles = ['Layout.jsx', 'Navbar.jsx', 'Sidebar.jsx'];
+const layouts = layoutFiles
+  .map((name) => read(`../src/layouts/${name}`))
+  .join('\n');
+
 const checks = [
   ['index.css: --canvas token', css.includes('--canvas')],
   ['index.css: --surface token', css.includes('--surface')],
@@ -17,6 +22,13 @@ const checks = [
   ['index.css: @keyframes shimmer', css.includes('@keyframes shimmer')],
   ['index.css: prefers-reduced-motion', css.includes('prefers-reduced-motion')],
   ['tailwind.config.js: fontFamily serif token', tailwindConfig.includes('fontFamily: { serif:')],
+
+  // Shell rebuild (Task 2): new tokens plus preserved navigation behaviors.
+  ['layouts: font-serif (Fraunces wordmark)', layouts.includes('font-serif')],
+  ['layouts: bg-canvas (warm canvas surface)', layouts.includes('bg-canvas')],
+  ['layouts: NAV_SECTIONS (categorized navigation)', layouts.includes('NAV_SECTIONS')],
+  ['layouts: matchMedia (responsive collapse)', layouts.includes('matchMedia')],
+  ['layouts: onLogout (sign-out handler)', layouts.includes('onLogout')],
 ];
 
 const failed = checks.filter(([, passed]) => !passed);
