@@ -1,28 +1,33 @@
 require('dotenv').config();
-const sql = require('mssql');
-let pool;
-async function getPool() {
-  if (pool) return pool;
-  const isLocal = !process.env.DB_SERVER || process.env.DB_SERVER.toLowerCase().includes('localhost');
-  const encrypt = process.env.DB_ENCRYPT !== undefined 
-    ? process.env.DB_ENCRYPT === 'true' 
-    : !isLocal;
-  const trustServerCertificate = process.env.DB_TRUST_SERVER_CERT !== undefined
-    ? process.env.DB_TRUST_SERVER_CERT === 'true'
-    : true;
+const mysql = require('mysql2/promise');
 
-  pool = await sql.connect({
-    server: process.env.DB_SERVER || 'localhost\\SQLEXPRESS',
-    database: process.env.DB_NAME || 'LibraryDB',
+let pool;
+
+function getPool() {
+  if (pool) return pool;
+  pool = mysql.createPool({
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT ? Number(process.env.DB_PORT) : undefined,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
-    ...(process.env.DB_PORT ? { port: +process.env.DB_PORT } : {}),
-    options: {
-      encrypt,
-      trustServerCertificate,
-      enableArithAbort: true,
-    },
+    database: process.env.DB_NAME,
+    charset: 'utf8mb4',
+    namedPlaceholders: false,
+    waitForConnections: true,
+    connectionLimit: 10,
   });
   return pool;
 }
-module.exports = { getPool, sql };
+
+async function getTransaction() {
+  const conn = await (await getPool()).getConnection();
+  await conn.beginTransaction();
+  return {
+    conn,
+    commit: () => conn.commit(),
+    rollback: () => conn.rollback(),
+    release: () => conn.release(),
+  };
+}
+
+module.exports = { getPool, getTransaction };
