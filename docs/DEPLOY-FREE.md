@@ -164,6 +164,16 @@ You get `https://<name>.onrender.com`. Open it — the login page should load.
   redeploy. `server/index.js` probes for a usable trainer at boot and stays quiet when it finds none,
   so this is belt and braces rather than a hard requirement.
 
+### A green deploy does not mean a working database
+
+Render's health check hits `/api/health`, which deliberately does not touch the database so that a
+cold instance answers instantly. The consequence: **Render will report the deploy as live even if
+`DB_HOST`, `DB_USER` or `DB_SSL` are wrong**, because the pool connects lazily on the first query.
+The site will load, the login page will render, and every sign-in will fail with a generic error.
+
+Always run step 3 below after the first deploy. If `/api/health/deep` returns 503 or times out, the
+credentials are wrong and Render's dashboard will not tell you.
+
 ## Step 3 — Verify
 
 ```bash
@@ -293,6 +303,9 @@ books is a few megabytes. 512 MB is ample; the pool size is what would exhaust i
 | First visit takes ~50 s | free instance asleep | add the keep-warm pinger |
 | Recommendations are generic | no usable artifact yet | expected below 20 loans; see step 5 |
 | `train` job skipped | not enough loan data | the guard did its job; wait for circulation |
+| Admin page says training is disabled | `ML_AUTO_TRAIN=0` | correct — retraining runs in CI, not here |
+| Login page has no demo buttons | production build hides them | intended; set `VITE_SHOW_DEMO_LOGINS=true` only for a controlled demo |
+| `npm run check:deploy` fails | it probes `127.0.0.1:4000`, the XAMPP layout | not applicable in the cloud; use `/api/health/deep` |
 | Database stops accepting connections | monthly RU quota exhausted | wait for the reset, or reduce polling |
 
 ## Deploying somewhere else
