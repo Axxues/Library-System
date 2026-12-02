@@ -6,8 +6,8 @@ const { getPool } = require('../db');
 const { isPoolBusy } = require('../errors');
 
 // Account management is admin-only. Admins can see every account, create staff accounts, edit a
-// person's details and disable/enable accounts. Nothing here ever returns a password hash or a 2FA
-// secret, and no request can change a username, a role or a password.
+// person's details, reset another account's password and disable/enable accounts. Nothing here ever
+// returns a password hash or a 2FA secret, and no request can change a username or a role.
 router.use(auth, requireRole('admin'));
 
 const DETAIL_COLS = 'id, username, role, active, firstName, middleName, lastName, DATE_FORMAT(dob, \'%Y-%m-%d\') AS dob, email, phone, addrStreet, addrBarangay, addrCity, addrProvince, addrPostal, avatar';
@@ -103,6 +103,37 @@ router.patch('/:id/active', async (req, res) => {
     res.json(rows[0]);
   } catch (e) {
     fail(res, e, 'could not update account');
+  }
+});
+
+// Reset another account's password. The admin supplies only the new value: the
+// old password is not required and nothing is echoed back.
+//
+// This signs that person out everywhere. Tokens carry a fingerprint of the
+// password hash (security/token.js), so changing the hash stops every token
+// issued before the change from matching.
+//
+// Changing your own password goes through /api/settings/password instead, which
+// requires the current password — an admin should not be able to rotate their own
+// credentials from a screen that does not ask for them.
+router.patch('/:id/password', async (req, res) => {
+  const { password } = req.body || {};
+  if (typeof password !== 'string' || password.length < 6 || password.length > 72) {
+    return res.status(400).json({ error: 'password must be 6-72 characters' });
+  }
+  if (!validId(req.params.id)) return res.status(404).json({ error: 'unknown account' });
+  if (Number(req.params.id) === Number(req.user.id)) {
+    return res.status(400).json({ error: 'change your own password from your profile page' });
+  }
+  try {
+    const pool = await getPool();
+    const [exists] = await pool.query('SELECT id FROM Users WHERE id=?', [req.params.id]);
+    if (!exists[0]) return res.status(404).json({ error: 'unknown account' });
+    const hash = await bcrypt.hash(password, 10);
+    await pool.query('UPDATE Users SET hash=? WHERE id=?', [hash, req.params.id]);
+    res.json({ ok: true });
+  } catch (e) {
+    fail(res, e, 'could not change password');
   }
 });
 

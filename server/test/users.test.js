@@ -183,3 +183,49 @@ test('disable rules: not yourself, valid body, known account, admins only', asyn
   const staffToken = (await login('staff1', 'staff123')).body.token;
   assert.strictEqual((await call(staffToken, 'PATCH', `/api/users/${me.id}/active`, { active: false })).status, 403);
 });
+
+test('an admin resets a staff password; the old one stops working and the open session ends', async () => {
+  const admin = (await login('admin', 'admin123')).body.token;
+  const staff = await makeStaff(admin, 'resetpw');
+  try {
+    const session = (await login(staff.username, staff.password)).body.token;
+    assert.strictEqual((await call(session, 'GET', '/api/profile')).status, 200);
+
+    const r = await call(admin, 'PATCH', `/api/users/${staff.id}/password`, { password: 'brandnew1' });
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(await r.json(), { ok: true }, 'the response never echoes the password');
+
+    assert.strictEqual((await login(staff.username, staff.password)).status, 401, 'the old password stops working');
+    assert.strictEqual((await login(staff.username, 'brandnew1')).status, 200, 'the new password works');
+    assert.strictEqual(
+      (await call(session, 'GET', '/api/profile')).status,
+      401,
+      'the token issued before the change no longer matches the hash fingerprint'
+    );
+  } finally {
+    await (await getPool()).query('DELETE FROM Users WHERE id=?', [staff.id]);
+  }
+});
+
+test('password reset rules: length, known account, not yourself, admins only', async () => {
+  const admin = (await login('admin', 'admin123')).body.token;
+  const staff = await makeStaff(admin, 'pwrule');
+  try {
+    const path = `/api/users/${staff.id}/password`;
+    assert.strictEqual((await call(admin, 'PATCH', path, { password: 'short' })).status, 400);
+    assert.strictEqual((await call(admin, 'PATCH', path, { password: 'x'.repeat(73) })).status, 400);
+    assert.strictEqual((await call(admin, 'PATCH', path, {})).status, 400);
+    assert.strictEqual((await call(admin, 'PATCH', '/api/users/999999/password', { password: 'brandnew1' })).status, 404);
+
+    const [[me]] = await (await getPool()).query("SELECT id FROM Users WHERE username='admin'");
+    const self = await call(admin, 'PATCH', `/api/users/${me.id}/password`, { password: 'brandnew1' });
+    assert.strictEqual(self.status, 400, 'an admin must use the current-password form for their own account');
+    assert.strictEqual((await login('admin', 'admin123')).status, 200, 'the admin password is untouched');
+
+    const staffToken = (await login(staff.username, staff.password)).body.token;
+    assert.strictEqual((await call(staffToken, 'PATCH', path, { password: 'brandnew1' })).status, 403);
+    assert.strictEqual((await login(staff.username, staff.password)).status, 200, 'a refused attempt changes nothing');
+  } finally {
+    await (await getPool()).query('DELETE FROM Users WHERE id=?', [staff.id]);
+  }
+});

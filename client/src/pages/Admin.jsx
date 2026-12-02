@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, MoreVertical, Pencil, User, UserCheck, UserPlus, Users, UserX } from 'lucide-react';
+import { AlertCircle, CheckCircle2, KeyRound, MoreVertical, Pencil, User, UserCheck, UserPlus, Users, UserX } from 'lucide-react';
 import { api } from '../api.js';
 import { initialsOf } from '../lib/image.js';
 import { readStaff } from '../lib/session.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { ConfirmDialog } from '../components/ui/confirm-dialog.jsx';
+import { Dialog } from '../components/ui/dialog.jsx';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu.jsx';
 import { EmptyState } from '../components/ui/empty-state.jsx';
+import { Field } from '../components/ui/field.jsx';
+import { Input } from '../components/ui/input.jsx';
 import { PageHeader } from '../components/ui/page-header.jsx';
 import { Panel } from '../components/ui/panel.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
@@ -45,6 +48,13 @@ export default function Admin() {
   const [actionError, setActionError] = useState('');
   const [toggleTarget, setToggleTarget] = useState(null);
   const [toggling, setToggling] = useState(false);
+  // Admin-initiated password reset. Deliberately a separate dialog from the
+  // enable/disable confirm: one is reversible, the other signs the person out.
+  const [pwTarget, setPwTarget] = useState(null);
+  const [pwValue, setPwValue] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwError, setPwError] = useState('');
+  const [pwNotice, setPwNotice] = useState('');
 
   useEffect(() => {
     api('/api/users')
@@ -70,6 +80,40 @@ export default function Admin() {
     } finally {
       setToggling(false);
       setToggleTarget(null);
+    }
+  };
+
+  const openPw = (u) => {
+    setPwTarget(u);
+    setPwValue('');
+    setPwError('');
+  };
+
+  const submitPw = async (e) => {
+    e.preventDefault();
+    if (!pwTarget) return;
+    if (pwValue.length < 6) return setPwError('Password must be at least 6 characters.');
+    setPwBusy(true);
+    setPwError('');
+    try {
+      await api(`/api/users/${encodeURIComponent(pwTarget.id)}/password`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pwValue }),
+      });
+      setPwTarget(null);
+      setPwValue('');
+      setPwNotice(`Password changed for ${pwTarget.username}. They are signed out on every device.`);
+    } catch (err) {
+      setPwError(
+        err.message === 'unreachable'
+          ? 'Cannot reach the server.'
+          : err.message === 'unauthorized'
+            ? 'Session expired.'
+            : err.message || 'Could not change this password.'
+      );
+    } finally {
+      setPwBusy(false);
     }
   };
 
@@ -102,6 +146,16 @@ export default function Admin() {
             Staff account <span className="font-semibold">{created}</span> was created. Share the password with them
             privately.
           </span>
+        </div>
+      )}
+
+      {pwNotice && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-lg border border-success/30 bg-success/[0.12] p-3 text-xs text-success-ink"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{pwNotice}</span>
         </div>
       )}
 
@@ -181,6 +235,12 @@ export default function Admin() {
                           Edit
                         </DropdownMenuItem>
                         {u.username !== me && (
+                          <DropdownMenuItem onSelect={() => openPw(u)}>
+                            <KeyRound className="size-3.5" aria-hidden="true" />
+                            Change password
+                          </DropdownMenuItem>
+                        )}
+                        {u.username !== me && (
                           <DropdownMenuItem
                             onSelect={() => setToggleTarget(u)}
                             className={isActive(u) ? 'text-destructive-ink data-[highlighted]:bg-destructive/[0.12] data-[highlighted]:text-destructive-ink' : undefined}
@@ -221,6 +281,55 @@ export default function Admin() {
         onConfirm={confirmToggle}
         onClose={() => setToggleTarget(null)}
       />
+
+      <Dialog
+        open={!!pwTarget}
+        onClose={pwBusy ? undefined : () => setPwTarget(null)}
+        className="max-w-md"
+      >
+        <form onSubmit={submitPw} className="space-y-4">
+          <div>
+            <h2 className="font-display text-base font-semibold text-ink">Change password</h2>
+            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+              Set a new password for{' '}
+              <span className="font-sans font-semibold text-ink">{pwTarget?.username}</span>. Their current
+              password is not needed, and every device they are signed in on is signed out immediately.
+            </p>
+          </div>
+
+          <Field label="New password" htmlFor="admin-pw" required>
+            <Input
+              id="admin-pw"
+              type="text"
+              autoComplete="new-password"
+              value={pwValue}
+              onChange={(e) => setPwValue(e.target.value)}
+              placeholder="At least 6 characters"
+              required
+            />
+          </Field>
+          <p className="text-xs leading-relaxed text-ink-muted">
+            Shown in plain text so you can read it back to them. Share it privately.
+          </p>
+
+          {pwError && (
+            <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/[0.08] px-3 py-2 text-xs text-destructive-ink">
+              <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              {pwError}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 border-t border-line pt-4">
+            <Button type="button" variant="ghost" onClick={() => setPwTarget(null)} disabled={pwBusy}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={pwBusy}>
+              <KeyRound className="size-4" aria-hidden="true" />
+              {pwBusy ? 'Saving…' : 'Change password'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

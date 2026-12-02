@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Camera,
   CheckCircle2,
+  Lock,
   MapPin,
   Save,
   ShieldCheck,
@@ -44,6 +45,45 @@ export default function Profile() {
   const [msg, setMsg] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // Password change is its own form: it must not submit with the profile form,
+  // and it needs the current password even though the rest of the page does not.
+  const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwErr, setPwErr] = useState('');
+  const [pwDone, setPwDone] = useState('');
+  const setPwField = (k) => (e) => setPw((p) => ({ ...p, [k]: e.target.value }));
+
+  const savePassword = async (e) => {
+    e.preventDefault();
+    setPwErr('');
+    setPwDone('');
+    if (pw.next !== pw.confirm) return setPwErr('New passwords do not match.');
+    if (pw.next.length < 6) return setPwErr('New password must be at least 6 characters.');
+    setPwBusy(true);
+    try {
+      const result = await api('/api/settings/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ current: pw.current, next: pw.next }),
+      });
+      setPw({ current: '', next: '', confirm: '' });
+      // The old token stops matching once the hash changes, so swap it for the
+      // fresh one the endpoint issues or the next request would 401.
+      if (result.token) localStorage.setItem('token', result.token);
+      setPwDone('Password updated.');
+    } catch (err) {
+      setPwErr(
+        err.message === 'unreachable'
+          ? 'Cannot reach the server.'
+          : err.message === 'unauthorized'
+            ? 'Session expired. Sign in again.'
+            : 'Current password is incorrect.'
+      );
+    } finally {
+      setPwBusy(false);
+    }
+  };
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -202,7 +242,9 @@ export default function Profile() {
           <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onConfirm={applyCrop} title="Crop your photo" />
         </Panel>
 
-        {/* Right column: Personal & Address form */}
+        {/* Right column: personal details and password, kept in one grid cell so the
+            2-column layout does not reflow. */}
+        <div className="space-y-6">
         <form onSubmit={requestSave} className="space-y-6">
           <Panel className="space-y-5">
             <PanelHeader
@@ -325,6 +367,76 @@ export default function Profile() {
             </div>
           </Panel>
         </form>
+
+        {/* Security: kept outside the profile form above so the two never submit together. */}
+        <form onSubmit={savePassword} className="space-y-6">
+          <Panel className="space-y-5">
+            <PanelHeader
+              icon={Lock}
+              title="Change password"
+              subtitle="Enter your current password to set a new one."
+              className="border-b border-line pb-3.5"
+            />
+            <div className="space-y-4">
+              <Field label="Current password" htmlFor="profile-pw-current" required>
+                <Input
+                  id="profile-pw-current"
+                  type="password"
+                  autoComplete="current-password"
+                  value={pw.current}
+                  onChange={setPwField('current')}
+                  required
+                />
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="New password" htmlFor="profile-pw-next" required>
+                  <Input
+                    id="profile-pw-next"
+                    type="password"
+                    autoComplete="new-password"
+                    value={pw.next}
+                    onChange={setPwField('next')}
+                    required
+                  />
+                </Field>
+                <Field label="Confirm new password" htmlFor="profile-pw-confirm" required>
+                  <Input
+                    id="profile-pw-confirm"
+                    type="password"
+                    autoComplete="new-password"
+                    value={pw.confirm}
+                    onChange={setPwField('confirm')}
+                    required
+                  />
+                </Field>
+              </div>
+              <p className="text-xs leading-relaxed text-ink-muted">
+                Minimum 6 characters. Any other device signed in to this account is signed out.
+              </p>
+            </div>
+
+            {pwErr && (
+              <p className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/[0.08] px-3 py-2 text-xs text-destructive-ink">
+                <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                {pwErr}
+              </p>
+            )}
+            {pwDone && (
+              <p className="flex items-start gap-2 rounded-md border border-success/30 bg-success/[0.08] px-3 py-2 text-xs text-success-ink">
+                <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                {pwDone}
+              </p>
+            )}
+
+            <div className="flex justify-end border-t border-line pt-4">
+              <Button type="submit" variant="outline" disabled={pwBusy}>
+                <Lock className="size-4" aria-hidden="true" />
+                {pwBusy ? 'Updating…' : 'Update password'}
+              </Button>
+            </div>
+          </Panel>
+        </form>
+        </div>
       </div>
 
       <ConfirmDialog
