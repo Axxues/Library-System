@@ -1,0 +1,21 @@
+const { recommendWithModel, loadModel } = require('./model');
+
+// Read the artifact once at startup. Production never starts Python, and a
+// missing/corrupt artifact yields null so recommendWithModel uses the baseline.
+const model = loadModel();
+
+async function buildRecs(tx, patronId, scannedBookId) {
+  const [cat] = await tx.conn.query('SELECT id, author, genre, title FROM Books');
+  const [histRows] = await tx.conn.query('SELECT DISTINCT b.id FROM Loans l JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId WHERE l.patronId=?', [patronId]);
+  const hist = histRows.map((x) => x.id);
+  const [co] = await tx.conn.query(`SELECT b2.id AS id, COUNT(*) AS n FROM Loans l1 JOIN Loans l2 ON l1.patronId=l2.patronId AND l1.id<>l2.id JOIN BookCopies c2 ON c2.id=l2.copyId JOIN Books b2 ON b2.id=c2.bookId JOIN BookCopies cs ON cs.id=l1.copyId WHERE l1.patronId<>? AND cs.bookId=? GROUP BY b2.id`, [patronId, scannedBookId]);
+  const [pop] = await tx.conn.query('SELECT b.id AS id, COUNT(l.id) AS n FROM Books b LEFT JOIN BookCopies c ON c.bookId=b.id LEFT JOIN Loans l ON l.copyId=c.id GROUP BY b.id');
+  const coMap = Object.fromEntries(co.map((x) => [x.id, x.n]));
+  const popMap = Object.fromEntries(pop.map((x) => [x.id, x.n]));
+  // Keep the co-borrow/popularity SQL above: recommendWithModel uses it for the
+  // baseline fallback when the artifact is missing or has no vector for a patron.
+  const ids = recommendWithModel({ patronId, scannedBookId, catalog: cat, historyIds: hist, model, k: 5, coBorrow: coMap, popularity: popMap });
+  return ids.map((id) => ({ id, title: cat.find((b) => b.id === id).title }));
+}
+
+module.exports = { buildRecs };
