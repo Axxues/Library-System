@@ -64,8 +64,12 @@ function connectionOptions(env = process.env, database = env.DB_NAME) {
 async function ensureDatabase(env = process.env) {
   const name = env.DB_NAME;
   if (!name) throw new Error('DB_NAME is not set');
-  if (!/^[A-Za-z0-9_]+$/.test(name)) {
-    throw new Error(`DB_NAME "${name}" must be letters, digits or underscore so it can be safely quoted`);
+  // Hyphens are legal in a MySQL database name and common in cloud console
+  // defaults, and backticks make them safe to interpolate. Backticks and
+  // whitespace are what would actually break the quoting, so only those (and
+  // other shell/SQL punctuation) are rejected.
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) {
+    throw new Error(`DB_NAME "${name}" may only contain letters, digits, underscore or hyphen`);
   }
   let conn;
   try {
@@ -74,7 +78,10 @@ async function ensureDatabase(env = process.env) {
   } catch (e) {
     if (e.code !== 'ER_BAD_DB_ERROR') throw e;
   }
-  const admin = await mysql.createConnection(connectionOptions(env, undefined));
+  // null, not undefined: a default parameter fires on undefined, which would
+  // put DB_NAME straight back into the handshake and fail with the same
+  // "Unknown database" we are here to recover from.
+  const admin = await mysql.createConnection(connectionOptions(env, null));
   try {
     await admin.query(`CREATE DATABASE IF NOT EXISTS \`${name}\` CHARACTER SET utf8mb4`);
     console.log(`created database ${name}`);
