@@ -2,7 +2,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { recommend } = require('./recommender');
 
-const MODEL_PATH = path.join(__dirname, 'artifacts', 'model.json');
+// ML_MODEL_PATH lets an isolated test instance serve its own artifact.
+const MODEL_PATH = process.env.ML_MODEL_PATH
+  ? path.resolve(process.env.ML_MODEL_PATH)
+  : path.join(__dirname, 'artifacts', 'model.json');
 
 // Node-only: the artifact is read from disk; Python is never started at serve time.
 function vectorsAreFinite(vectors) {
