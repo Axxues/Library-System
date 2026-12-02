@@ -238,17 +238,22 @@ is a file in the repo, so a new model ships the same way a code change does.
 Serving the client from the API is simpler and needs no configuration. The trade-off is that the
 first paint waits on the API cold start. If you would rather the frontend always load instantly:
 
-1. Vercel → **Add New → Project** → import the repo → set **Root Directory** to `client`.
-   Vercel detects Vite; `client/vercel.json` already has the SPA rewrite so `/lookup` and `/desk`
-   survive a reload.
-2. Add environment variable `VITE_API_URL = https://<name>.onrender.com` (build-time, so redeploy
-   after changing it).
+1. Vercel → **Add New → Project** → import the repo → leave **Root Directory** at the **repository
+   root**. Do **not** set it to `client`: three pages import `../../../shared/policy.json`, which sits
+   above that folder, and Vercel does not upload files above the Root Directory. The root
+   `vercel.json` already supplies the install command, build command and output directory, so set
+   **Framework Preset** to `Other` and let it do the work.
+2. Add environment variable `VITE_API_URL = https://<name>.onrender.com` **before the first build**
+   (it is baked in at build time, so redeploy after changing it).
 3. On Render set `CORS_ORIGIN = https://<your-app>.vercel.app`.
 
 `client/src/api.js` already reads `VITE_API_URL`, and `client/src/lib/media-url.js` prefixes image
 paths with it, so covers and QR images follow the API automatically.
 
 Only the API still cold-starts, so keep the pinger from step 4.
+
+A click-by-click version of this path, including how to get the data back out at the end, is in
+[DEPLOY-NOW.md](DEPLOY-NOW.md).
 
 ## Costs and limits
 
