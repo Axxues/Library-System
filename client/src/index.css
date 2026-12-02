@@ -373,7 +373,6 @@
 .animate-shimmer {
   position: relative;
   overflow: hidden;
-  background-color: hsl(var(--surface));
 }
 
 .animate-shimmer::after {

@@ -22,7 +22,7 @@ export function PageHeader({
         <div>
           <Link
             to={backTo}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
+            className="inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{backLabel}</span>
