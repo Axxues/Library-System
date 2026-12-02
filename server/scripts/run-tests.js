@@ -1,55 +1,78 @@
 'use strict';
 /*
- * Test runner: rebuild a disposable MariaDB from db/schema.sql + db/seed.sql,
- * boot the API against it, then run the Node suite against that API.
+ * Test runner: run the live-API suite against the real LibraryDB on XAMPP MySQL.
  *
- * The live LibraryDB is never touched. Tests are live-API tests, so the server
- * itself must be pointed at the scratch database, not just the test process.
+ * The tests are integration tests — they exercise the actual API and the actual
+ * database. Because they create books/patrons/loans, we snapshot every mutable
+ * table first and restore it afterwards, so a run leaves no fixtures behind.
  */
 const path = require('node:path');
-const fs = require('node:fs/promises');
 const { spawn } = require('node:child_process');
 const dotenv = require('dotenv');
 
 const ROOT = path.resolve(__dirname, '..');
 dotenv.config({ path: path.join(ROOT, '.env') });
 
-const TEST_DB = `${process.env.DB_NAME || 'LibraryDB'}_Test`;
-const PORT = Number(process.env.TEST_PORT || 4011);
-const BASE = `http://localhost:${PORT}`;
+const DB_NAME = process.env.DB_NAME || 'LibraryDB';
+const BASE = process.env.TEST_BASE || 'http://localhost:4000';
+const TABLES = ['Users', 'Patrons', 'Books', 'BookCopies', 'Loans', 'Logs'];
+const backupName = (t) => `__test_backup_${t}`;
 
+const mysql = require('mysql2/promise');
 const dbConfig = {
   host: process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
+  database: DB_NAME,
   multipleStatements: true,
 };
 
-async function prepareDatabase() {
-  const mysql = require('mysql2/promise');
-  const conn = await mysql.createConnection(dbConfig);
+async function snapshot(conn) {
+  for (const t of TABLES) {
+    await conn.query(`DROP TABLE IF EXISTS \`${backupName(t)}\``);
+    await conn.query(`CREATE TABLE \`${backupName(t)}\` LIKE \`${t}\``);
+    await conn.query(`INSERT INTO \`${backupName(t)}\` SELECT * FROM \`${t}\``);
+  }
+  const [rows] = await conn.query(
+    'SELECT LOWER(table_name) AS name, auto_increment FROM information_schema.tables WHERE table_schema=?',
+    [DB_NAME]
+  );
+  const auto = {};
+  for (const r of rows) auto[r.name] = r.auto_increment || 1;
+  return auto;
+}
+
+async function restore(conn, auto) {
+  await conn.query('SET FOREIGN_KEY_CHECKS=0');
   try {
-    await conn.query(`DROP DATABASE IF EXISTS \`${TEST_DB}\``);
-    await conn.query(`CREATE DATABASE \`${TEST_DB}\` CHARACTER SET utf8mb4`);
-    const rewrite = (sql) => sql
-      .replace(/CREATE DATABASE IF NOT EXISTS LibraryDB[^;]*;/i,
-        `CREATE DATABASE IF NOT EXISTS \`${TEST_DB}\` CHARACTER SET utf8mb4;`)
-      .replace(/USE LibraryDB\s*;/gi, `USE \`${TEST_DB}\`;`);
-    const schema = await fs.readFile(path.join(ROOT, 'db', 'schema.sql'), 'utf8');
-    const seed = await fs.readFile(path.join(ROOT, 'db', 'seed.sql'), 'utf8');
-    await conn.query(rewrite(schema));
-    await conn.query(rewrite(seed));
-    console.log(`test database rebuilt: ${TEST_DB}`);
+    for (const t of TABLES) {
+      await conn.query(`DELETE FROM \`${t}\``);
+      await conn.query(`INSERT INTO \`${t}\` SELECT * FROM \`${backupName(t)}\``);
+      await conn.query(`ALTER TABLE \`${t}\` AUTO_INCREMENT=${auto[t.toLowerCase()] || 1}`);
+    }
   } finally {
-    await conn.end();
+    for (const t of TABLES) {
+      await conn.query(`DROP TABLE IF EXISTS \`${backupName(t)}\``);
+    }
+    await conn.query('SET FOREIGN_KEY_CHECKS=1');
   }
 }
 
+async function apiUp() {
+  try {
+    const r = await fetch(BASE + '/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'staff1', password: 'staff123' }),
+    });
+    return r.status === 200;
+  } catch { return false; }
+}
+
 function startServer() {
-  const env = { ...process.env, DB_NAME: TEST_DB, PORT: String(PORT) };
   const child = spawn(process.execPath, [path.join(ROOT, 'index.js')], {
-    cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT, env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
   child.stdout.on('data', (d) => { log += d.toString(); });
@@ -59,38 +82,40 @@ function startServer() {
 
 async function waitReady(server) {
   for (let i = 0; i < 100; i++) {
-    if (server.child.exitCode !== null) throw new Error('test server exited:\n' + server.log());
-    try {
-      const r = await fetch(BASE + '/api/auth/login', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ username: 'staff1', password: 'staff123' }),
-      });
-      if (r.status === 200) return;
-    } catch { /* not listening yet */ }
+    if (server.child.exitCode !== null) throw new Error('API exited:\n' + server.log());
+    if (await apiUp()) return;
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  throw new Error('test server did not become ready:\n' + server.log());
+  throw new Error('API did not become ready:\n' + server.log());
 }
 
 function runTests() {
-  const env = { ...process.env, TEST_BASE: BASE, DB_NAME: TEST_DB };
   const child = spawn(process.execPath, ['--test', '--test-concurrency=1'], {
-    cwd: ROOT, env, stdio: 'inherit',
+    cwd: ROOT, env: { ...process.env }, stdio: 'inherit',
   });
   return new Promise((resolve) => child.on('exit', (code) => resolve(code ?? 1)));
 }
 
 async function main() {
-  await prepareDatabase();
-  const server = startServer();
+  const conn = await mysql.createConnection(dbConfig);
+  const auto = await snapshot(conn);
+  console.log(`snapshot taken: ${DB_NAME} on ${dbConfig.host}:${dbConfig.port} (real MySQL)`);
+
+  let server = null;
   try {
-    await waitReady(server);
-    const code = await runTests();
-    console.log(`\n${TEST_DB} left in place for inspection; it is rebuilt on every npm test.`);
-    process.exitCode = code;
+    if (await apiUp()) {
+      console.log(`using API already running at ${BASE}`);
+    } else {
+      server = startServer();
+      await waitReady(server);
+      console.log(`started API at ${BASE} against ${DB_NAME}`);
+    }
+    process.exitCode = await runTests();
   } finally {
-    if (server.child.exitCode === null) server.child.kill('SIGTERM');
+    if (server && server.child.exitCode === null) server.child.kill('SIGTERM');
+    await restore(conn, auto);
+    await conn.end();
+    console.log(`${DB_NAME} restored to its pre-test state`);
   }
 }
 
