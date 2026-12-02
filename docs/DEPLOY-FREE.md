@@ -294,5 +294,8 @@ books is a few megabytes. 512 MB is ample; the pool size is what would exhaust i
 The same code runs on any Node host. The only requirements are Node ≥ 22.12, a writable temp dir, and
 outbound TLS to the database. `render.yaml` is a Render blueprint; Fly.io, Koyeb and Railway read the
 same `package.json` scripts (`npm run build`, `npm start`). A single small VM — Oracle Cloud's Always
-Free tier gives 4 ARM cores and 24 GB RAM — would additionally let you run the Python trainer on the
+Free tier gives 2 ARM cores and 12 GB RAM (halved from 4/24 in August 2026, and it needs a real
+credit card for identity verification) — would additionally let you run the Python trainer on the
 box itself and set `ML_AUTO_TRAIN=1`, at the cost of doing your own Linux administration.
+
+For a full comparison of hosts per component, see [PLATFORMS.md](PLATFORMS.md).
