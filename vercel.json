@@ -1,7 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "//": "Root Directory must be the REPO ROOT, not client/. Three pages import ../../../shared/policy.json, which sits outside client/ — Vercel does not upload files above the Root Directory unless a separate setting is enabled, so building from client/ fails to resolve it.",
-  "installCommand": "npm --prefix client ci",
+  "//dev": "installCommand needs --include=dev because Vercel builds with NODE_ENV=production, and npm omits devDependencies when that is set; vite is one, so without it the build dies at 'vite: not found'.",
+  "installCommand": "npm --prefix client ci --include=dev",
   "buildCommand": "npm --prefix client run build",
   "outputDirectory": "client/dist",
   "rewrites": [

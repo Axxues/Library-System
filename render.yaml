@@ -12,10 +12,10 @@ services:
     # Closest region to the library. Keep the database in the same one.
     region: singapore
     branch: main
-    # --include=dev is required: NODE_ENV=production below makes npm skip
-    # devDependencies, and vite is one. Without it the build dies at
-    # `sh: 1: vite: not found` after the token check has already passed.
-    buildCommand: npm --prefix server ci && npm --prefix client ci --include=dev && npm --prefix client run build
+    # API only: the client is built and served by Vercel (see vercel.json).
+    # Building it here too produced a second, same-origin copy with no
+    # VITE_API_URL, which is confusing and doubles the build time.
+    buildCommand: npm --prefix server ci
     startCommand: node server/index.js
     healthCheckPath: /api/health
     envVars:

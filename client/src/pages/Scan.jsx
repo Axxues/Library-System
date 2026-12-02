@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { api } from '../api.js';
+import { mediaUrl } from '../lib/media-url.js';
 import policy from '../../../shared/policy.json';
 import { cn } from '../lib/cn.js';
 import { Avatar } from '../components/ui/avatar.jsx';
@@ -553,7 +554,7 @@ export default function Scan() {
                               >
                                 <div className="flex min-w-0 items-center gap-2.5">
                                   <Avatar
-                                    src={p.avatarUrl}
+                                    src={mediaUrl(p.avatarUrl)}
                                     label={patronInitials(p.name)}
                                     className="size-7 rounded-md bg-accent-soft text-[11px] font-semibold text-accent-ink"
                                   />
@@ -573,7 +574,7 @@ export default function Scan() {
                       <div className="flex items-center justify-between gap-3 rounded-lg border border-success/25 bg-success/[0.08] p-3.5">
                         <div className="flex min-w-0 items-center gap-3">
                           <Avatar
-                            src={patron.avatarUrl}
+                            src={mediaUrl(patron.avatarUrl)}
                             label={patronInitials(patron.name)}
                             className="size-10 rounded-lg bg-accent text-xs font-semibold text-accent-foreground"
                           />
@@ -753,7 +754,7 @@ export default function Scan() {
                     </div>
                     <div className="flex items-center gap-3">
                       <Avatar
-                        src={patron?.avatarUrl}
+                        src={mediaUrl(patron?.avatarUrl)}
                         label={patronInitials(patron?.name)}
                         className="size-10 rounded-lg bg-accent-soft text-xs font-semibold text-accent-ink"
                       />
@@ -980,7 +981,7 @@ export default function Scan() {
                 <>
                   <div className="flex items-center gap-3">
                     <Avatar
-                      src={patron.avatarUrl}
+                      src={mediaUrl(patron.avatarUrl)}
                       label={patronInitials(patron.name)}
                       className="size-10 rounded-lg bg-accent text-xs font-semibold text-accent-foreground"
                     />

@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, API_BASE } from '../api.js';
+import { mediaUrl } from '../lib/media-url.js';
 import policy from '../../../shared/policy.json';
 import { cn } from '../lib/cn.js';
 import { BrandLogo } from '../components/brand-logo.jsx';
@@ -57,7 +58,7 @@ function Avatar({ patron, size = 'md' }) {
   const box = size === 'lg' ? 'size-14 text-lg' : size === 'sm' ? 'size-8 text-xs' : 'size-10 text-sm';
   return (
     <AuthImage
-      src={patron.avatarUrl}
+      src={mediaUrl(patron.avatarUrl)}
       alt={`${patron.name} photo`}
       className={cn(box, 'shrink-0 rounded-lg border border-line object-cover')}
       fallback={
@@ -203,7 +204,7 @@ function MemberCard({ patron, className }) {
           <div className="min-w-0 flex-1 space-y-2.5 text-center sm:text-left">
             <div className="flex justify-center sm:justify-start">
               <AuthImage
-                src={patron.avatarUrl}
+                src={mediaUrl(patron.avatarUrl)}
                 alt={`${patron.name} photo`}
                 className="size-12 rounded-lg border border-slate-200 object-cover"
                 fallback={
