@@ -10,19 +10,24 @@ export default {
   theme: {
     extend: {
       colors: {
-        /* Warm civic tokens */
+        /* Crisp Civic Modern tokens */
         canvas: "hsl(var(--canvas))",
         line: "hsl(var(--line))",
         ink: "hsl(var(--ink))",
+        "ink-muted": "hsl(var(--ink-muted))",
         surface: {
           DEFAULT: "hsl(var(--surface))",
+          subtle: "hsl(var(--surface-subtle))",
           foreground: "hsl(var(--ink))",
         },
+        "surface-subtle": "hsl(var(--surface-subtle))",
         accent: {
           DEFAULT: "hsl(var(--accent))",
           foreground: "hsl(var(--accent-foreground))",
           soft: "hsl(var(--accent-soft))",
+          ink: "hsl(var(--accent-ink))",
         },
+        "accent-ink": "hsl(var(--accent-ink))",
 
         /* Legacy aliases keep existing components/pages working until rebuilt. */
         border: "hsl(var(--border))",
@@ -41,7 +46,9 @@ export default {
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
+          ink: "hsl(var(--destructive-ink))",
         },
+        "destructive-ink": "hsl(var(--destructive-ink))",
         muted: {
           DEFAULT: "hsl(var(--muted))",
           foreground: "hsl(var(--muted-foreground))",
@@ -57,15 +64,21 @@ export default {
         success: {
           DEFAULT: "hsl(var(--success))",
           foreground: "hsl(var(--success-foreground))",
+          ink: "hsl(var(--success-ink))",
         },
+        "success-ink": "hsl(var(--success-ink))",
         warning: {
           DEFAULT: "hsl(var(--warning))",
           foreground: "hsl(var(--warning-foreground))",
+          ink: "hsl(var(--warning-ink))",
         },
+        "warning-ink": "hsl(var(--warning-ink))",
         info: {
           DEFAULT: "hsl(var(--info))",
           foreground: "hsl(var(--info-foreground))",
+          ink: "hsl(var(--info-ink))",
         },
+        "info-ink": "hsl(var(--info-ink))",
         "sidebar-bg": "hsl(var(--sidebar-bg))",
         "sidebar-hover": "hsl(var(--sidebar-hover))",
         "sidebar-active": "hsl(var(--sidebar-active))",
@@ -157,7 +170,7 @@ export default {
           '50%': { opacity: '1' },
         },
       },
-      fontFamily: { serif: ['Fraunces', 'Georgia', 'serif'], sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'], mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'] },
+      fontFamily: { display: ['"Instrument Sans"', 'system-ui', 'sans-serif'], sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'], mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'] },
     },
   },
   plugins: [
