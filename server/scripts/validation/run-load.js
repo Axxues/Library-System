@@ -20,7 +20,8 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > -
     host: process.env.DB_HOST || '127.0.0.1', port: Number(process.env.DB_PORT || 3306),
     user: process.env.DB_USER || 'root', password: process.env.DB_PASSWORD || '', database: TEST_DB, connectionLimit: 2,
   });
-  const api = await startTestApi();
+  // --attach reuses an already-running test API (e.g. while browser tabs are open).
+  const api = process.argv.includes('--attach') ? { stop: async () => {} } : await startTestApi();
   try {
     const token = await login(TEST_BASE);
     // Fixture reset: previous runs may have left loans open on the test database.

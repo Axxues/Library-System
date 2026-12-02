@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const TEST_DB = 'LibraryDB_test';
 const TEST_PORT = 4001;
-const CLIENT_PORT = 5174;
+const CLIENT_PORT = 5180;
 const TEST_BASE = `http://localhost:${TEST_PORT}`;
 const TMP_DIR = process.env.VALIDATION_TMP || path.join(os.tmpdir(), 'library-validation');
 const RESULTS_DIR = path.join(TMP_DIR, 'results');
