@@ -5,6 +5,13 @@
  * The tests are integration tests — they exercise the actual API and the actual
  * database. Because they create books/patrons/loans, we snapshot every mutable
  * table first and restore it afterwards, so a run leaves no fixtures behind.
+ *
+ * The suite always gets its own API process on TEST_PORT rather than borrowing
+ * the one on :4000. Sharing the production instance had two consequences: the
+ * suite's own logins tripped the per-IP login limiter (sporadic 401s at random
+ * points in a run) and the test loans could trigger a background retrain that
+ * overwrote the artifact mid-run, so ML parity assertions drifted. Set TEST_BASE
+ * to attach to an API someone else is running instead.
  */
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -16,7 +23,9 @@ dotenv.config({ path: path.join(ROOT, '.env') });
 process.env.ML_AUTO_TRAIN = '0';
 
 const DB_NAME = process.env.DB_NAME || 'LibraryDB';
-const BASE = process.env.TEST_BASE || 'http://localhost:4000';
+const ATTACH = Boolean(process.env.TEST_BASE);
+const PORT = Number(process.env.TEST_PORT || 4011);
+const BASE = process.env.TEST_BASE || `http://localhost:${PORT}`;
 const TABLES = ['Users', 'Patrons', 'Books', 'BookCopies', 'Loans', 'Logs'];
 const backupName = (t) => `__test_backup_${t}`;
 
@@ -24,7 +33,14 @@ const mysql = require('mysql2/promise');
 const { adminConfig } = require('./db-admin');
 // The API and the tests run with admin credentials against the (test) database; the limited
 // DB_USER only has rights on the production database.
-const childEnv = { ...process.env, DB_USER: adminConfig().user, DB_PASSWORD: adminConfig().password };
+const childEnv = {
+  ...process.env,
+  DB_USER: adminConfig().user,
+  DB_PASSWORD: adminConfig().password,
+  PORT: String(PORT),
+  // The suite drives far more logins per minute than a human ever would.
+  LOGIN_RATE_MAX: '10000',
+};
 const dbConfig = {
   host: process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.DB_PORT || 3306),
@@ -64,9 +80,9 @@ async function restore(conn, auto) {
   }
 }
 
-async function apiUp() {
+async function apiUp(base = BASE) {
   try {
-    const r = await fetch(BASE + '/api/auth/login', {
+    const r = await fetch(base + '/api/auth/login', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ username: 'staff1', password: 'staff123' }),
@@ -96,7 +112,7 @@ async function waitReady(server) {
 
 function runTests() {
   const child = spawn(process.execPath, ['--test', '--test-concurrency=1'], {
-    cwd: ROOT, env: childEnv, stdio: 'inherit',
+    cwd: ROOT, env: { ...childEnv, TEST_BASE: BASE }, stdio: 'inherit',
   });
   return new Promise((resolve) => child.on('exit', (code) => resolve(code ?? 1)));
 }
@@ -108,12 +124,14 @@ async function main() {
 
   let server = null;
   try {
-    if (await apiUp()) {
-      console.log(`using API already running at ${BASE}`);
+    if (ATTACH) {
+      if (!(await apiUp())) throw new Error(`no API answering at ${BASE}`);
+      console.log(`attached to the API already running at ${BASE}`);
     } else {
+      if (await apiUp()) throw new Error(`port ${PORT} is already in use; stop that server or set TEST_PORT`);
       server = startServer();
       await waitReady(server);
-      console.log(`started API at ${BASE} against ${DB_NAME}`);
+      console.log(`started a test API at ${BASE} against ${DB_NAME}`);
     }
     process.exitCode = await runTests();
   } finally {

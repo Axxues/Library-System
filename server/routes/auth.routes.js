@@ -5,7 +5,12 @@ const { getPool } = require('../db');
 const { signToken } = require('../security/token');
 const { createRateLimiter, createFailureThrottle } = require('../middleware/rate-limit');
 
-const loginLimiter = createRateLimiter({ windowMs: 60_000, max: 60, message: 'too many login requests' });
+// The integration suite signs in from one address far more often than a person
+// ever would, so the ceiling is configurable. The failure throttle below stays
+// fixed: it counts only wrong passwords, keyed by IP + username, and the suite
+// asserts that behaviour.
+const LOGIN_RATE_MAX = Number(process.env.LOGIN_RATE_MAX) || 60;
+const loginLimiter = createRateLimiter({ windowMs: 60_000, max: LOGIN_RATE_MAX, message: 'too many login requests' });
 const loginFailures = createFailureThrottle({ windowMs: 15 * 60_000, max: 8 });
 const totpLimiter = createRateLimiter({ windowMs: 60_000, max: 20, message: 'too many verification attempts' });
 

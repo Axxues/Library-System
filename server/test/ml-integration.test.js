@@ -36,16 +36,22 @@ function assertRecShape(recs) {
 
 // Mirrors buildRecs' SQL inputs and scores them with the loaded artifact.
 // Computed live so concurrent catalog growth cannot make the expectation stale.
+// It must also mirror buildRecs' availability filter: a title whose every copy
+// is out (or archived) is dropped by the API, and without the same filter a
+// loan created earlier in the suite makes this assertion fail for no real reason.
 async function modelExpectedIds(patronId, scannedBookId) {
   const pool = await getPool();
   const [cat] = await pool.query('SELECT id, author, genre, title FROM Books');
   const [histRows] = await pool.query('SELECT DISTINCT b.id FROM Loans l JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId WHERE l.patronId=?', [patronId]);
   const [co] = await pool.query(`SELECT b2.id AS id, COUNT(*) AS n FROM Loans l1 JOIN Loans l2 ON l1.patronId=l2.patronId AND l1.id<>l2.id JOIN BookCopies c2 ON c2.id=l2.copyId JOIN Books b2 ON b2.id=c2.bookId JOIN BookCopies cs ON cs.id=l1.copyId WHERE l1.patronId<>? AND cs.bookId=? GROUP BY b2.id`, [patronId, scannedBookId]);
   const [pop] = await pool.query('SELECT b.id AS id, COUNT(l.id) AS n FROM Books b LEFT JOIN BookCopies c ON c.bookId=b.id LEFT JOIN Loans l ON l.copyId=c.id GROUP BY b.id');
+  const [avail] = await pool.query("SELECT c.bookId, SUM(c.status='Available') AS available FROM BookCopies c JOIN Books b ON b.id=c.bookId WHERE b.archivedAt IS NULL AND c.archivedAt IS NULL GROUP BY c.bookId");
+  const availableIds = new Set(avail.filter((r) => Number(r.available) > 0).map((r) => r.bookId));
+  const candidates = cat.filter((b) => availableIds.has(b.id) || b.id === scannedBookId);
   return recommendWithModel({
     patronId,
     scannedBookId,
-    catalog: cat,
+    catalog: candidates,
     historyIds: histRows.map((x) => x.id),
     model: loadModel(),
     k: 5,

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { evaluateTraining, createTrainingController } = require('../ml/training');
+const { evaluateTraining, createTrainingController, trainerAvailability } = require('../ml/training');
 
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 const DAY = 86400000;
@@ -41,7 +41,7 @@ test('a recent attempt suppresses another run during the cooldown', () => {
 function controller(overrides = {}) {
   return createTrainingController({
     enabled: true,
-    log: { log() {}, error() {} },
+    log: { log() {}, error() {}, warn() {} },
     getTrainedAt: () => null,
     getStats: async () => ({ totalLoans: 50, patrons: 10, books: 10, newLoans: 50 }),
     run: async () => {},
@@ -98,4 +98,52 @@ test('the auto-train switch disables all runs', async () => {
   const c = controller({ enabled: false, run: async () => { runs++; } });
   assert.deepStrictEqual(await c.maybeRetrain(), { started: false, reason: 'disabled' });
   assert.strictEqual(runs, 0);
+});
+
+// A hosting tier without Python must go quiet after the first failure instead of
+// logging the same spawn error every six hours for the life of the service.
+test('a missing interpreter disables further attempts instead of retrying forever', async () => {
+  let runs = 0;
+  const c = controller({
+    run: async () => { runs++; const e = new Error('spawn python ENOENT'); e.code = 'ENOENT'; throw e; },
+  });
+  const first = await c.maybeRetrain();
+  assert.strictEqual(first.ok, false);
+  assert.strictEqual(c.status().disabled, true);
+  assert.strictEqual(c.status().fatal, 'ENOENT');
+
+  const second = await c.maybeRetrain();
+  assert.deepStrictEqual(second, { started: false, reason: 'trainer-unavailable', detail: 'ENOENT' });
+  assert.strictEqual(runs, 1, 'the trainer is not spawned again');
+});
+
+test('a recoverable training failure keeps retrying after the cooldown', async () => {
+  let runs = 0;
+  let clock = NOW;
+  const c = controller({
+    now: () => clock,
+    run: async () => { runs++; throw new Error('trainer exited 1'); },
+  });
+  await c.maybeRetrain();
+  assert.strictEqual(runs, 1);
+  assert.strictEqual(c.status().disabled, false, 'a failed fit is not a permanent failure');
+
+  // The failed attempt still starts the cooldown, so the next check inside the
+  // window is a no-op and the one after it tries again.
+  assert.deepStrictEqual(await c.maybeRetrain(), { started: false, due: false, reason: 'cooldown' });
+  clock += 7 * 60 * 60 * 1000;
+  await c.maybeRetrain();
+  assert.strictEqual(runs, 2);
+});
+
+test('trainerAvailability reports why the in-process trainer is off', () => {
+  assert.deepStrictEqual(trainerAvailability({ ML_AUTO_TRAIN: '0' }), { available: false, reason: 'disabled' });
+
+  const missing = trainerAvailability({ ML_PYTHON: 'definitely-not-a-python-binary' });
+  assert.strictEqual(missing.available, false);
+  assert.strictEqual(missing.reason, 'python-missing');
+
+  const ready = trainerAvailability({ ML_PYTHON: process.execPath });
+  assert.strictEqual(ready.available, true);
+  assert.strictEqual(ready.reason, 'ready');
 });
