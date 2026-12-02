@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Rebuild the Sto. Tomas Municipal Library frontend (`client/`) into a **Crisp Civic Modern** design system—daylight mineral-stone & civic-cobalt palette with WCAG-compliant midnight-slate dark mode, `Instrument Sans` + `IBM Plex Sans` + `JetBrains Mono` typography, architectural hairline shell, deduplicated shared UI primitives, and cohesive page layouts across all 12 routes while preserving 100% of backend API contracts and features.
+**Goal:** Rebuild the Sto. Tomas Municipal Library frontend (`client/`) into a **Crisp Civic Modern** design system—daylight mineral-stone & civic-cobalt palette with WCAG-compliant midnight-slate dark mode, `Instrument Sans` + `IBM Plex Sans` typography (no monospace), architectural hairline shell, deduplicated shared UI primitives, and cohesive page layouts across all 12 routes while preserving 100% of backend API contracts and features.
 
 **Architecture:** Establish CSS HSL tokens and typography in `index.html`, `tailwind.config.js`, and `index.css` first; build and upgrade shared primitives (`components/ui/*` including new `PageHeader`, `Panel`, `SpineCover`, and `Field`) second; rebuild the navigation shell (`Layout`, `Navbar`, `Sidebar`, `App`) with unauthenticated Kiosk mode for `/lookup` third; then migrate all 12 pages in cohesive domain pairs, verifying every task against `npm run check`, `npm run lint`, and `vite build`.
 
@@ -17,7 +17,7 @@
 - Light mode default: `--canvas: 216 28% 96%` (`#F4F6F9`), `--surface: 0 0% 100%` (`#FFFFFF`), `--surface-subtle: 213 33% 95%` (`#EEF2F7`), `--line: 214 27% 89%` (`#DCE3EC`), `--ink: 222 47% 11%` (`#0F172A`), `--ink-muted: 215 19% 35%` (`#475569`), `--accent: 224 71% 40%` (`#1E40AF`), `--accent-ink: 224 71% 40%`, `--accent-soft: 221 100% 97%` (`#EFF4FF`), `--accent-foreground: 0 0% 100%`.
 - Dark mode (`.dark`): `--canvas: 222 49% 8%` (`#0B1120`), `--surface: 221 39% 11%` (`#111827`), `--surface-subtle: 219 38% 15%` (`#182235`), `--line: 217 35% 21%` (`#223047`), `--ink: 210 40% 96%` (`#F1F5F9`), `--ink-muted: 215 20% 65%` (`#94A3B8`), `--accent: 221 83% 53%` (`#2563EB`), `--accent-ink: 213 94% 68%` (`#60A5FA`), `--accent-soft: 224 57% 21%` (`#172554`), `--accent-foreground: 0 0% 100%`.
 - Semantic contrast in `.dark`: solid button/badge fills use `--accent`/`--destructive` (`#2563EB` / `#DC2626`) with white text (`>= 4.8:1`); text/icons on dark surfaces use `--accent-ink`, `--success-ink`, `--warning-ink`, `--destructive-ink`, `--info-ink`.
-- Typography: `font-display` = `Instrument Sans`, `font-sans` = `IBM Plex Sans`, `font-mono` = `JetBrains Mono`. Sentence case for labels, section titles, and table headers (no uppercase eyebrow clutter above every heading, no `→` appended to buttons).
+- Typography: `font-display` = `Instrument Sans`, `font-sans` = `IBM Plex Sans`, no monospace family. Sentence case for labels, section titles, and table headers (no uppercase eyebrow clutter above every heading, no `→` appended to buttons).
 - Respect `prefers-reduced-motion: reduce`, keyboard `:focus-visible` rings, and responsive layout down to 375px mobile width.
 - Every task leaves `npm run check`, `npm run lint` (zero errors), and `vite build` passing.
 
@@ -41,7 +41,7 @@
 
 **Interfaces:**
 - Produces CSS custom properties: `--canvas`, `--surface`, `--surface-subtle`, `--line`, `--ink`, `--ink-muted`, `--accent`, `--accent-ink`, `--accent-soft`, `--accent-foreground`, `--success`, `--success-ink`, `--warning`, `--warning-ink`, `--destructive`, `--destructive-ink`, `--info`, `--info-ink`.
-- Produces Tailwind font tokens: `font-display` (`Instrument Sans`), `font-sans` (`IBM Plex Sans`), `font-mono` (`JetBrains Mono`), and color classes `bg-canvas`, `bg-surface`, `bg-surface-subtle`, `border-line`, `text-ink`, `text-ink-muted`, `text-accent-ink`, `bg-accent`, `bg-accent-soft`.
+- Produces Tailwind font tokens: `font-display` (`Instrument Sans`), `font-sans` (`IBM Plex Sans`), and color classes `bg-canvas`, `bg-surface`, `bg-surface-subtle`, `border-line`, `text-ink`, `text-ink-muted`, `text-accent-ink`, `bg-accent`, `bg-accent-soft`.
 
 - [ ] **Step 1: Update `client/scripts/check-tokens.mjs` for Crisp Civic Modern tokens**
 
@@ -58,8 +58,8 @@ Expected: FAIL on `--surface-subtle`, `--accent-ink`, `display:` token, and `fon
 
 - [ ] **Step 3: Update `client/index.html`, `client/tailwind.config.js`, and `client/src/index.css`**
 
-1. In `client/index.html`, replace the Google Fonts stylesheet link with `Instrument Sans` (500, 600, 700), `IBM Plex Sans` (400, 500, 600, 700), and `JetBrains Mono` (400, 500, 600).
-2. In `client/tailwind.config.js`, add `"surface-subtle": "hsl(var(--surface-subtle))"`, `"ink-muted": "hsl(var(--ink-muted))"`, `"accent-ink": "hsl(var(--accent-ink))"`, semantic `*-ink` variants, `--radius: 0.625rem`, and `fontFamily: { display: ['"Instrument Sans"', 'system-ui', 'sans-serif'], sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'], mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'] }`.
+1. In `client/index.html`, replace the Google Fonts stylesheet link with `Instrument Sans` (500, 600, 700), `IBM Plex Sans` (400, 500, 600, 700).
+2. In `client/tailwind.config.js`, add `"surface-subtle": "hsl(var(--surface-subtle))"`, `"ink-muted": "hsl(var(--ink-muted))"`, `"accent-ink": "hsl(var(--accent-ink))"`, semantic `*-ink` variants, `--radius: 0.625rem`, and `fontFamily: { display: ['"Instrument Sans"', 'system-ui', 'sans-serif'], sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'] }`.
 3. In `client/src/index.css`, replace the `:root` and `.dark` token blocks with the exact Crisp Civic Modern light/dark HSL triplets from Global Constraints, update `.heading-1`..`.heading-4` to `@apply font-display font-semibold tracking-tight text-ink`, remove `.noise-overlay` and `.cover` legacy overrides where superseded, and keep `.glass`, `.animate-shimmer`, `.animate-laser-scan`, `.overlay-backdrop`, and `@media (prefers-reduced-motion: reduce)`.
 
 - [ ] **Step 4: Run `npm run check` (expect partial pass on CSS/tailwind) and `vite build`**
@@ -251,7 +251,7 @@ git commit -m "feat(circulation): redesign Dual-QR Station and Loans ledger"
 
 - `PageHeader` with total titles/copies summary and Admin `"Add book"` button.
 - Unified filter toolbar (search input, genre select/chips, Grid/Table toggle persisted to `catalog_view`).
-- Clean book cards with `SpineCover`, `font-mono` call number, availability fraction + subtle bar, and structured Table view + `Skeleton` loading states.
+- Clean book cards with `SpineCover`, `font-sans` call number, availability fraction + subtle bar, and structured Table view + `Skeleton` loading states.
 
 - [ ] **Step 2: Redesign `BookDetail.jsx` & `AddBook.jsx`**
 
@@ -284,7 +284,7 @@ git commit -m "feat(catalog): redesign Catalog, BookDetail, and AddBook pages"
 - [ ] **Step 1: Redesign `Patrons.jsx`**
 
 - `PageHeader` with active member count and Admin `"Register patron"` button.
-- Unified search + Grid/Table toolbar (`patrons_view`), crisp member cards with cobalt/slate avatar tiles, `font-mono` patron code, `BorrowingMeter`, and clean action buttons.
+- Unified search + Grid/Table toolbar (`patrons_view`), crisp member cards with cobalt/slate avatar tiles, `font-sans` patron code, `BorrowingMeter`, and clean action buttons.
 - Redesign the Edit Patron `Dialog` (using `Field`) and Printable Member Card `Dialog` (crisp white civic ID card with Sto. Tomas seal header, member photo/initials, and `/api/qr/` code).
 
 - [ ] **Step 2: Redesign `AddPatron.jsx`**
@@ -319,7 +319,7 @@ git commit -m "feat(patrons): redesign Patrons directory and AddPatron registrat
 - [ ] **Step 1: Redesign `Lookup.jsx`**
 
 - Clean kiosk hero header with segmented tab switch (`Catalog Explorer` | `My Borrower Pass`) and prominent search bar.
-- Catalog Explorer: Crisp genre chips, availability filter, Grid/Table toggle, and clean book cards showing shelf call numbers (`font-mono`) and copies available.
+- Catalog Explorer: Crisp genre chips, availability filter, Grid/Table toggle, and clean book cards showing shelf call numbers (`font-sans`) and copies available.
 - My Borrower Pass: Patron code lookup form, active loan cards with semantic due-date status pills, and ML `"Recommended for you"` book grid using `SpineCover`.
 
 - [ ] **Step 2: Redesign `Profile.jsx` & `Settings.jsx`**

@@ -149,7 +149,7 @@ export function Navbar({
               <Search className="h-3.5 w-3.5 text-ink-muted" />
               <span className="text-xs font-medium">Quick jump to a page…</span>
             </span>
-            <kbd className="flex items-center gap-0.5 rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-muted">
+            <kbd className="flex items-center gap-0.5 rounded-sm border border-line bg-surface px-1.5 py-0.5 font-sans text-[10px] font-medium text-ink-muted">
               <Command className="h-2.5 w-2.5" />K
             </kbd>
           </button>
@@ -304,7 +304,7 @@ export function Navbar({
                     {r.label}
                   </span>
                 </span>
-                <span className="font-mono text-xs text-ink-muted">{r.to}</span>
+                <span className="font-sans text-xs text-ink-muted">{r.to}</span>
               </button>
             ))}
             {results.length === 0 && (

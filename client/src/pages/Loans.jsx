@@ -351,12 +351,12 @@ export default function Loans() {
                   <TableRow key={l.id} className="group">
                     <TableCell>
                       <div className="flex items-center gap-2.5">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-accent-soft font-mono text-xs font-semibold text-accent-ink">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-accent-soft font-sans text-xs font-semibold text-accent-ink">
                           {(l.patronCode || 'P').slice(-2)}
                         </span>
                         <div className="min-w-0">
                           <p className="truncate text-xs font-semibold text-ink">{nameFor(l)}</p>
-                          <p className="font-mono text-[11px] text-ink-muted">{l.patronCode}</p>
+                          <p className="font-sans text-[11px] text-ink-muted">{l.patronCode}</p>
                         </div>
                       </div>
                     </TableCell>
@@ -370,7 +370,7 @@ export default function Loans() {
                           >
                             {l.title || l.copyCode}
                           </p>
-                          <p className="font-mono text-xs text-ink-muted">{l.copyCode}</p>
+                          <p className="font-sans text-xs text-ink-muted">{l.copyCode}</p>
                         </div>
                       </div>
                     </TableCell>
@@ -473,7 +473,7 @@ export default function Loans() {
                 <SpineCover title={detailLoan.title} genre={detailLoan.genre} src={detailLoan.coverUrl} size="md" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-ink">{detailLoan.title || detailLoan.copyCode}</p>
-                  <p className="font-mono text-xs text-ink-muted">{detailLoan.copyCode}</p>
+                  <p className="font-sans text-xs text-ink-muted">{detailLoan.copyCode}</p>
                 </div>
                 <Badge variant={statusBadgeVariant(detailDue.variant)} statusDot>
                   {detailDue.status}
@@ -485,7 +485,7 @@ export default function Loans() {
                 <dd className="font-semibold text-ink">
                   {nameFor(detailLoan)}
                   {detailLoan.patronCode && (
-                    <span className="ml-2 font-mono font-normal text-ink-muted">{detailLoan.patronCode}</span>
+                    <span className="ml-2 font-sans font-normal text-ink-muted">{detailLoan.patronCode}</span>
                   )}
                 </dd>
                 <dt className="text-ink-muted">Checked out</dt>

@@ -170,7 +170,7 @@ export default {
           '50%': { opacity: '1' },
         },
       },
-      fontFamily: { display: ['"Instrument Sans"', 'system-ui', 'sans-serif'], sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'], mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'] },
+      fontFamily: { display: ['"Instrument Sans"', 'system-ui', 'sans-serif'], sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'] },
     },
   },
   plugins: [

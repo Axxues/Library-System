@@ -173,7 +173,9 @@ test('concurrent return of the same loan has exactly one winner', async () => {
   }
 });
 
-test('borrowing limit allows exactly 3 concurrent checkouts for one patron', async () => {
+const { borrowLimitEnabled } = require('../../shared/policy.json');
+
+test('borrowing limit allows exactly 3 concurrent checkouts for one patron', { skip: !borrowLimitEnabled && 'borrowLimitEnabled is false in shared/policy.json' }, async () => {
   const token = await login();
   const pool = await getPool();
   const reg = await fetch(BASE + '/api/patrons', {

@@ -14,7 +14,7 @@ The redesign establishes a **Crisp Civic Modern** design system:
 - **Light-first daylight clarity** for bright municipal circulation desks and public lookup kiosks, paired with an equally intentional **midnight-slate dark mode**.
 - **Architectural hairline structure** instead of stacked shadowed SaaS cards.
 - **Civic Cobalt** (`#1E40AF` light / `#60A5FA` dark) grounded in the Sto. Tomas municipal seal as the single chromatic anchor.
-- **Sharp geometric + tabular typography** (`Instrument Sans`, `IBM Plex Sans`, `JetBrains Mono`) with sentence-case labels and zero decorative clutter.
+- **Sharp geometric + tabular typography** (`Instrument Sans` + `IBM Plex Sans`, no monospace) with sentence-case labels and zero decorative clutter.
 
 ---
 
@@ -83,8 +83,8 @@ The redesign establishes a **Crisp Civic Modern** design system:
 Loaded via Google Fonts in `client/index.html`:
 - **Display & Headings (`font-display`)**: `Instrument Sans` (500, 600, 700) — tight tracking (`-0.025em`) for page titles, section headers, and KPI figures.
 - **UI & Body (`font-sans`)**: `IBM Plex Sans` (400, 500, 600, 700) — crisp civic legibility in tables, forms, and long-form notices (`max-w-[72ch]` for prose).
-- **Codes & Identifiers (`font-mono`)**: `JetBrains Mono` (400, 500, 600) — accession numbers (`B-COPY-001`), patron IDs (`P-0001`), call numbers, and TOTP inputs.
-- Note: `tailwind.config.js` keeps `fontFamily.display`, `fontFamily.sans`, and `fontFamily.mono` explicitly configured. Labels, table heads, and section headings use **sentence case** (`Title & author`, `Shelf location`) rather than all-caps tracking.
+- **Codes & Identifiers (`font-sans`)**: `IBM Plex Sans` with `tabular-nums` — accession numbers (`B-COPY-001`), patron IDs (`P-0001`), call numbers, and TOTP inputs.
+- Note: `tailwind.config.js` keeps `fontFamily.display` and `fontFamily.sans` explicitly configured; there is no monospace family. Labels, table heads, and section headings use **sentence case** (`Title & author`, `Shelf location`) rather than all-caps tracking.
 
 ### 3.3 Radius, Elevation & Motion
 - **Radius**: Crisp architectural rounding (`--radius: 0.625rem` / `10px` for panels and dialogs, `8px` for buttons/inputs, `6px` for inner chips/thumbnails, `9999px` strictly for status badges and avatars).
@@ -152,11 +152,11 @@ New shared components to eliminate duplication across pages:
      - Left column: Active step workspace — Step 1 identifies patron via camera QR (`getUserMedia` + `jsQR`) or manual `P-XXXX` input; Step 2 scans/adds `1..N` book copies (`B-COPY-XXXX`) into a live checkout/return queue; Step 3 authorizes `POST /api/circulation` (`checkout` or `return`) for the queued copies and displays the itemized transaction receipt plus post-transaction ML `"Readers also borrow"` recommendations (`r.recommendations`).
      - Right column: Persistent live **Transaction Summary & Context Rail** — shows the verified Patron Card + borrowing meter (`count / 3`), live queued copies count, and recent shift activity stream (`GET /api/loans`).
 4. **Catalog & Copies (`/catalog`), Book Detail (`/catalog/book/:id`), Add Book (`/catalog/new`)**:
-   - **Catalog**: Unified filter toolbar (search input, genre chips, availability filter, Grid/Table toggle, Admin `"Add Book"` CTA). Grid cards feature `SpineCover`, title/author, call number (`font-mono`), availability fraction, and quick inspect; Table view offers dense scannable rows.
+   - **Catalog**: Unified filter toolbar (search input, genre chips, availability filter, Grid/Table toggle, Admin `"Add Book"` CTA). Grid cards feature `SpineCover`, title/author, call number (`font-sans`), availability fraction, and quick inspect; Table view offers dense scannable rows.
    - **Book Detail**: Back link, large `SpineCover` + bibliographic metadata header, copy inventory table (`Copy code`, `Status`, `Condition` dot badge, `Borrower / Due`, `Actions`: Condition editor dialog + Printable QR label modal).
    - **Add Book**: 2-column split (Form fields + cover image uploader on left; live `SpineCover` & catalog preview + copy count stepper on right; post-creation QR print sheet).
 5. **Patrons Directory (`/patrons`) & Add Patron (`/patrons/new`)**:
-   - **Patrons**: Search + Grid/Table toggle + Admin `"Register Patron"` CTA. Cards display avatar/initials, patron code (`font-mono`), `BorrowingMeter`, and quick actions (`Edit`, `Member Card QR`, `Print`). Includes `Dialog` for editing patron details and printable **Municipal Library Member Card** modal featuring the Sto. Tomas seal + QR code.
+   - **Patrons**: Search + Grid/Table toggle + Admin `"Register Patron"` CTA. Cards display avatar/initials, patron code (`font-sans`), `BorrowingMeter`, and quick actions (`Edit`, `Member Card QR`, `Print`). Includes `Dialog` for editing patron details and printable **Municipal Library Member Card** modal featuring the Sto. Tomas seal + QR code.
    - **Add Patron**: Clean sectioned intake form (Personal details, Contact & Address, Photo upload) with live member card preview and generated QR pass screen on submit.
 6. **Circulation Activity (`/loans`)**:
    - `PageHeader` + segmented filter tabs (`All loans`, `Active`, `Overdue`, `Returned`) + live search input.

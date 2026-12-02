@@ -1,3 +1,4 @@
 {
-  "borrowLimit": 3
+  "borrowLimit": 3,
+  "borrowLimitEnabled": false
 }

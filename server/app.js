@@ -2,8 +2,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const cors = require('cors');
+const compression = require('compression');
 
 const app = express();
+app.use(compression()); // JS bundle and JSON are text; gzip typically cuts them by ~70%
 app.use(cors());
 app.use(express.json({ limit: '1mb' })); // covers send ~150KB base64 bodies
 

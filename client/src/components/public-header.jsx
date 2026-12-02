@@ -1,23 +1,14 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { LogIn, Moon, Sun } from 'lucide-react';
 import { BrandLogo } from './brand-logo.jsx';
-import { cn } from '../lib/cn.js';
 import { Button } from './ui/button.jsx';
-
-const navItemClass = (active) =>
-  cn(
-    'rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25',
-    active ? 'bg-accent-soft text-accent-ink' : 'text-ink-muted hover:text-ink'
-  );
 
 /**
  * Shared public-facing header used by the sign-in screen and the public
- * Book Catalog, so both carry the same brand, navigation and controls.
+ * Book Catalog, so both carry the same brand and controls.
  */
 export function PublicHeader({ theme, setTheme, onStaffSignIn }) {
   const nav = useNavigate();
-  const { pathname } = useLocation();
-  const onCatalog = pathname === '/public-books' || pathname === '/lookup';
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-md">
@@ -36,19 +27,6 @@ export function PublicHeader({ theme, setTheme, onStaffSignIn }) {
             </span>
           </div>
         </Link>
-
-        <nav
-          className="hidden items-center gap-1 md:flex"
-          aria-label="Public navigation"
-        >
-          <Link
-            to="/public-books"
-            aria-current={onCatalog ? 'page' : undefined}
-            className={navItemClass(onCatalog)}
-          >
-            Book Catalog
-          </Link>
-        </nav>
 
         <div className="flex shrink-0 items-center gap-2">
           <Button

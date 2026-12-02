@@ -33,7 +33,7 @@ router.get('/overview', auth, async (req, res) => {
     catalog: { titles: Number(titles.n), copies: Number(copies.n), available: Number(copies.available) },
     loans: { total: summary.all, active: summary.active, overdue: summary.overdue, returned: summary.returned, overduePatrons: Number(od.n) },
     trend,
-    insights: { genre: await top('b.genre'), title: await top('b.title'), reader: await top('p.code') },
+    insights: { genre: await top('b.genre'), title: await top('b.title'), reader: await top('p.name') },
     popular,
     recent: await listLoans({ limit: 6, offset: 0 }),
     overdue: await listLoans({ status: 'overdue', limit: 4, offset: 0 }),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Navbar } from './Navbar.jsx';
 import { Sidebar } from './Sidebar.jsx';
@@ -34,7 +34,7 @@ export function Layout({ theme, setTheme, onLogout }) {
           kioskMode={kioskMode}
         />
       )}
-      <div className="relative flex min-w-0 flex-1 overflow-hidden pt-14">
+      <div className={`relative flex min-w-0 flex-1 overflow-hidden ${kioskMode ? '' : 'pt-14'}`}>
         {!kioskMode && (
           <Sidebar
             open={sidebarOpen}
@@ -45,7 +45,9 @@ export function Layout({ theme, setTheme, onLogout }) {
         )}
         <main className="custom-scrollbar relative w-full min-w-0 flex-1 overflow-y-auto bg-canvas">
           <div className="mx-auto max-w-[1440px] p-4 motion-safe:animate-fade-in-up sm:p-6 lg:px-8 lg:py-7">
-            <Outlet />
+            <Suspense fallback={null}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

@@ -2,7 +2,8 @@ const { getTransaction } = require('../db');
 const { buildRecs } = require('../ml/features');
 
 // One policy file is shared by the API and the client (shared/policy.json).
-const { borrowLimit: BORROW_LIMIT } = require('../../shared/policy.json');
+// borrowLimitEnabled=false switches the per-patron limit off without losing the number.
+const { borrowLimit: BORROW_LIMIT, borrowLimitEnabled: BORROW_LIMIT_ENABLED } = require('../../shared/policy.json');
 
 async function circulate({ patronCode, copyCode, action }) {
   const t0 = Date.now();
@@ -32,10 +33,12 @@ async function circulate({ patronCode, copyCode, action }) {
         // FOR UPDATE makes this a locking read. A plain COUNT here would use the
         // transaction's REPEATABLE READ snapshot (created by the patron SELECT)
         // and every concurrent checkout would see the same stale zero.
-        const [active] = await tx.conn.query(
-          'SELECT COUNT(*) AS n FROM Loans WHERE patronId=? AND returnAt IS NULL FOR UPDATE', [p.id]
-        );
-        if (Number(active[0].n) >= BORROW_LIMIT) throw new Error('borrowing limit reached');
+        if (BORROW_LIMIT_ENABLED) {
+          const [active] = await tx.conn.query(
+            'SELECT COUNT(*) AS n FROM Loans WHERE patronId=? AND returnAt IS NULL FOR UPDATE', [p.id]
+          );
+          if (Number(active[0].n) >= BORROW_LIMIT) throw new Error('borrowing limit reached');
+        }
         if (cp.status !== 'Available') throw new Error('copy already borrowed');
         // Conditional flip is the second guard: any writer that changed the
         // row after our lock makes affectedRows 0 instead of double-lending.

@@ -336,7 +336,7 @@ export default function Lookup() {
                 />
                 <Input
                   aria-label="Patron card code"
-                  className="h-10 pl-9 pr-8 font-mono text-xs"
+                  className="h-10 pl-9 pr-8 font-sans text-xs"
                   placeholder="Patron card, e.g. P-0001"
                   value={patronCode}
                   onChange={(e) => setPatronCode(e.target.value)}
@@ -550,7 +550,7 @@ export default function Lookup() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-ink">
                       {patronData.patron.name}
-                      <span className="ml-2 font-mono text-[11px] font-medium text-ink-muted">
+                      <span className="ml-2 font-sans text-[11px] font-medium text-ink-muted">
                         {patronData.patron.code}
                       </span>
                     </p>
@@ -698,7 +698,7 @@ export default function Lookup() {
                             {book.title}
                           </h2>
                           <p className="mt-0.5 truncate text-xs text-ink-muted">{book.author}</p>
-                          <span className="mt-2.5 inline-flex items-center gap-1 rounded-md border border-line bg-surface-subtle px-2 py-0.5 font-mono text-[11px] font-medium text-ink-muted">
+                          <span className="mt-2.5 inline-flex items-center gap-1 rounded-md border border-line bg-surface-subtle px-2 py-0.5 font-sans text-[11px] font-medium text-ink-muted">
                             <MapPin className="size-3 shrink-0 text-accent-ink" aria-hidden="true" />
                             <span>{book.classification}</span>
                           </span>
@@ -780,7 +780,7 @@ export default function Lookup() {
                           <Badge variant="neutral">{book.genre}</Badge>
                         </TableCell>
                         <TableCell>
-                          <span className="font-mono text-xs font-medium text-ink-muted">
+                          <span className="font-sans text-xs font-medium text-ink-muted">
                             {book.classification}
                           </span>
                         </TableCell>

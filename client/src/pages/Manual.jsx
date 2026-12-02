@@ -35,7 +35,7 @@ const SECTIONS = [
     steps: [
       'Open the Dual-QR station and scan or type the borrower card code, for example P-0001.',
       'Stage each copy by scanning its barcode (B-COPY-001) or picking the title from the search results.',
-      'Review the borrower card, borrowing allowance, and batch queue in the summary panel.',
+      'Review the borrower card and batch queue in the summary panel.',
       'Choose Complete checkout; the receipt panel prints the loan slip.',
     ],
     tip: 'A member may hold three open loans at once — the station refuses a fourth copy until one comes back.',
@@ -158,7 +158,7 @@ export default function Manual() {
                   <li key={step} className="flex gap-3 text-sm leading-relaxed text-ink-muted">
                     <span
                       aria-hidden="true"
-                      className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft font-mono text-[10px] font-semibold text-accent-ink"
+                      className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft font-sans text-[10px] font-semibold text-accent-ink"
                     >
                       {index + 1}
                     </span>

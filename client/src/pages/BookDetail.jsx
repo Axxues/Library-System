@@ -230,7 +230,7 @@ export default function BookDetail() {
               </div>
               <div>
                 <dt className="text-xs font-medium text-ink-muted">Call number</dt>
-                <dd className="mt-1 font-mono text-xs font-semibold text-ink">
+                <dd className="mt-1 font-sans text-xs font-semibold text-ink">
                   {book.classification || 'Unclassified'}
                 </dd>
               </div>
@@ -285,7 +285,7 @@ export default function BookDetail() {
                 const condLabel = c.condition || 'Good';
                 return (
                   <TableRow key={c.copyCode}>
-                    <TableCell className="font-mono text-xs font-semibold text-ink">
+                    <TableCell className="font-sans text-xs font-semibold text-ink">
                       {c.copyCode}
                     </TableCell>
                     <TableCell>
@@ -376,7 +376,7 @@ export default function BookDetail() {
               <h2 className="font-display text-base font-semibold tracking-tight text-ink">
                 Update physical condition
               </h2>
-              <p className="truncate font-mono text-xs text-ink-muted">
+              <p className="truncate font-sans text-xs text-ink-muted">
                 {selectedCopy?.copyCode} · {book.title}
               </p>
             </div>
@@ -451,7 +451,7 @@ export default function BookDetail() {
               <h2 className="mt-1 font-display text-base font-semibold tracking-tight text-ink">
                 {book.title}
               </h2>
-              <p className="mt-0.5 font-mono text-xs text-ink-muted">{qrCopy.copyCode}</p>
+              <p className="mt-0.5 font-sans text-xs text-ink-muted">{qrCopy.copyCode}</p>
             </div>
 
             <div className="mx-auto inline-block rounded-lg border border-line bg-white p-4 shadow-xs">
@@ -460,7 +460,7 @@ export default function BookDetail() {
                 alt={`QR code for ${qrCopy.copyCode}`}
                 className="size-48 object-contain"
               />
-              <p className="mt-2 font-mono text-xs font-bold text-slate-900">{qrCopy.copyCode}</p>
+              <p className="mt-2 font-sans text-xs font-bold text-slate-900">{qrCopy.copyCode}</p>
             </div>
 
             <div className="flex items-center justify-center gap-3 border-t border-line pt-3">

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { API_BASE } from '../api';
 import {
   AlertCircle,
+  BookOpen,
   Eye,
   EyeOff,
   KeyRound,
@@ -11,9 +13,10 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '../components/brand-logo.jsx';
 import { PublicHeader } from '../components/public-header.jsx';
-import { Button } from '../components/ui/button.jsx';
+import { Button, buttonVariants } from '../components/ui/button.jsx';
 import { Field } from '../components/ui/field.jsx';
 import { Input } from '../components/ui/input.jsx';
+import { cn } from '../lib/cn.js';
 
 export default function Login({ theme, setTheme }) {
   const [f, setF] = useState({ username: '', password: '' });
@@ -108,6 +111,7 @@ export default function Login({ theme, setTheme }) {
 
           <div className="relative my-auto flex flex-col items-center justify-center py-10 sm:py-16 lg:py-12">
             <BrandLogo
+              hires
               className="pointer-events-none size-[260px] select-none opacity-[0.14] dark:opacity-[0.20] sm:size-[340px] lg:size-[400px]"
             />
 
@@ -216,11 +220,19 @@ export default function Login({ theme, setTheme }) {
                   {busy ? 'Signing in…' : 'Sign in'}
                 </Button>
 
+                <Link
+                  to="/public-books"
+                  className={cn(buttonVariants({ variant: 'outline' }), 'h-11 w-full text-sm')}
+                >
+                  <BookOpen className="size-4 text-accent-ink" aria-hidden="true" />
+                  Browse the book catalog
+                </Link>
+
                 <div className="space-y-3 border-t border-line pt-4">
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
                       <span>Demo desk access</span>
-                      <span className="font-mono text-[11px]">staff1</span>
+                      <span className="font-sans text-[11px]">staff1</span>
                     </div>
                     <Button
                       type="button"
@@ -238,7 +250,7 @@ export default function Login({ theme, setTheme }) {
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
                       <span>Demo admin access</span>
-                      <span className="font-mono text-[11px]">admin</span>
+                      <span className="font-sans text-[11px]">admin</span>
                     </div>
                     <Button
                       type="button"
@@ -263,7 +275,7 @@ export default function Login({ theme, setTheme }) {
                   <p className="text-sm font-semibold text-ink">Security protocol in effect</p>
                   <p className="text-xs text-ink-muted">
                     Code verification required for staff ID{' '}
-                    <span className="font-mono font-semibold text-ink">{f.username}</span>
+                    <span className="font-sans font-semibold text-ink">{f.username}</span>
                   </p>
                 </div>
 
@@ -280,7 +292,7 @@ export default function Login({ theme, setTheme }) {
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="000000"
                     maxLength={6}
-                    className="h-11 bg-surface-subtle/60 text-center font-mono text-xl tracking-[0.35em]"
+                    className="h-11 bg-surface-subtle/60 text-center font-sans text-xl tracking-[0.35em]"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && code.length === 6 && !busy) goTotp();
                     }}

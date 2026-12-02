@@ -8,7 +8,7 @@
 const path = require('node:path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const { getPool } = require('../db');
-const { borrowLimit } = require('../../shared/policy.json');
+const { borrowLimit, borrowLimitEnabled } = require('../../shared/policy.json');
 
 async function main() {
   const fix = process.argv.includes('--fix');
@@ -22,10 +22,12 @@ async function main() {
   const [duplicates] = await pool.query(
     'SELECT copyId, COUNT(*) AS n FROM Loans WHERE returnAt IS NULL GROUP BY copyId HAVING n > 1'
   );
-  const [overLimit] = await pool.query(
-    'SELECT patronId, COUNT(*) AS n FROM Loans WHERE returnAt IS NULL GROUP BY patronId HAVING n > ?',
-    [borrowLimit]
-  );
+  const [overLimit] = borrowLimitEnabled
+    ? await pool.query(
+        'SELECT patronId, COUNT(*) AS n FROM Loans WHERE returnAt IS NULL GROUP BY patronId HAVING n > ?',
+        [borrowLimit]
+      )
+    : [[]];
 
   const report = { staleBorrowed, staleAvailable, duplicates, overLimit };
   for (const [name, rows] of Object.entries(report)) console.log(`${name}: ${rows.length}`);

@@ -291,7 +291,7 @@ export default function AddBook() {
   };
   if (done) return (<div>
     <div className="mb-5"><h2 className="heading-2">Added “{done.book.title}”</h2><p className="text-sm text-muted-foreground">{done.copies.length} copies ready — print a QR label for each spine.</p></div>
-    <div className="grid gap-4 md:grid-cols-2">{done.copies.map((c) => <Card key={c.copyCode} className="flex-row items-center gap-4"><img src={'http://localhost:4000' + c.qrUrl} alt={'QR for ' + c.copyCode} className="h-24 w-24 rounded-lg border border-border" /><div><p className="font-mono text-sm font-bold">{c.copyCode}</p><p className="text-xs text-muted-foreground">{done.book.title}</p></div></Card>)}</div>
+    <div className="grid gap-4 md:grid-cols-2">{done.copies.map((c) => <Card key={c.copyCode} className="flex-row items-center gap-4"><img src={'http://localhost:4000' + c.qrUrl} alt={'QR for ' + c.copyCode} className="h-24 w-24 rounded-lg border border-border" /><div><p className="font-sans text-sm font-bold">{c.copyCode}</p><p className="text-xs text-muted-foreground">{done.book.title}</p></div></Card>)}</div>
     <div className="mt-3.5 flex gap-2"><Button variant="secondary" onClick={() => window.print()} type="button">Print labels</Button><span className="min-w-0 flex-1" /><Button onClick={() => nav('/catalog')} type="button">Back to Books</Button></div>
   </div>);
   return (<div>

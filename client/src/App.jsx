@@ -1,19 +1,21 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login.jsx';
-import Desk from './pages/Desk.jsx';
-import Scan from './pages/Scan.jsx';
-import Catalog from './pages/Catalog.jsx';
-import AddBook from './pages/AddBook.jsx';
-import BookDetail from './pages/BookDetail.jsx';
-import Patrons from './pages/Patrons.jsx';
-import AddPatron from './pages/AddPatron.jsx';
-import Loans from './pages/Loans.jsx';
-import Lookup from './pages/Lookup.jsx';
-import Profile from './pages/Profile.jsx';
-import Settings from './pages/Settings.jsx';
-import Manual from './pages/Manual.jsx';
 import { Layout } from './layouts/Layout.jsx';
+
+// Each page is its own chunk so the first screen does not download the QR scanner, manual, etc.
+const Desk = lazy(() => import('./pages/Desk.jsx'));
+const Scan = lazy(() => import('./pages/Scan.jsx'));
+const Catalog = lazy(() => import('./pages/Catalog.jsx'));
+const AddBook = lazy(() => import('./pages/AddBook.jsx'));
+const BookDetail = lazy(() => import('./pages/BookDetail.jsx'));
+const Patrons = lazy(() => import('./pages/Patrons.jsx'));
+const AddPatron = lazy(() => import('./pages/AddPatron.jsx'));
+const Loans = lazy(() => import('./pages/Loans.jsx'));
+const Lookup = lazy(() => import('./pages/Lookup.jsx'));
+const Profile = lazy(() => import('./pages/Profile.jsx'));
+const Settings = lazy(() => import('./pages/Settings.jsx'));
+const Manual = lazy(() => import('./pages/Manual.jsx'));
 
 const gated = (el) => (localStorage.getItem('token') ? el : <Navigate to="/login" />);
 

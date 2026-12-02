@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 const mysql = require('mysql2/promise');
-const { borrowLimit } = require('../../../shared/policy.json');
+const { borrowLimit, borrowLimitEnabled } = require('../../../shared/policy.json');
 const { TEST_DB, TEST_BASE, RESULTS_DIR, MODEL_FULL, TMP_DIR, BANNER } = require('./config');
 const { login } = require('./http');
 const { startTestApi } = require('./start-test-api');
@@ -57,7 +57,7 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > -
     });
     out.loginStorm = await load.loginStorm({ base: TEST_BASE, n: 80 });
 
-    out.invariants = await load.checkInvariants(pool, { borrowLimit });
+    out.invariants = await load.checkInvariants(pool, { borrowLimit, enabled: borrowLimitEnabled });
     const [[{ n: openLoans }]] = await pool.query('SELECT COUNT(*) AS n FROM Loans WHERE returnAt IS NULL');
     out.retries = load.circulationCounter.retries;
     out.openLoansAfter = Number(openLoans);
@@ -68,7 +68,7 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > -
       + Object.values(out.mixed.perEndpoint).reduce((s, e) => s + (e.byClass.defect || 0), 0);
     out.checks = {
       sameCopyExactlyOne: out.sameCopyRace.successes === 1,
-      limitExactlyBorrowLimit: out.limitRace.successes === borrowLimit,
+      limitExactlyBorrowLimit: borrowLimitEnabled ? out.limitRace.successes === borrowLimit : true,
       invariantsClean: Object.values(out.invariants).every((a) => a.length === 0),
       logsMatchSuccesses: out.logs.added === out.logs.okCirculations,
       noDefects: defects === 0,

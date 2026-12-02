@@ -88,7 +88,7 @@ export function MetricCard({
             <div className="space-y-1">
               <div className="flex justify-between text-[11px] font-medium text-ink-muted">
                 <span>{progress.label || "Capacity"}</span>
-                <span className="font-mono tabular-nums">
+                <span className="font-sans tabular-nums">
                   {Math.round(progress.percent || 0)}%
                 </span>
               </div>

@@ -272,7 +272,7 @@ export default function Settings() {
                 />
               </div>
               {totp.secret && (
-                <p className="break-all rounded-lg border border-dashed border-line bg-surface-subtle px-3 py-2 text-center font-mono text-xs text-ink-muted">
+                <p className="break-all rounded-lg border border-dashed border-line bg-surface-subtle px-3 py-2 text-center font-sans text-xs text-ink-muted">
                   Manual key: {totp.secret}
                 </p>
               )}
@@ -285,7 +285,7 @@ export default function Settings() {
                     placeholder="123456"
                     inputMode="numeric"
                     maxLength={6}
-                    className="text-center font-mono tracking-widest tabular-nums"
+                    className="text-center font-sans tracking-widest tabular-nums"
                   />
                   <Button onClick={verifyTotp} disabled={!totp.code.trim()}>
                     Verify &amp; enable
@@ -345,6 +345,7 @@ export default function Settings() {
             <Input
               id="disable-pw"
               autoFocus
+              required
               type="password"
               value={disablePw}
               onChange={(e) => setDisablePw(e.target.value)}

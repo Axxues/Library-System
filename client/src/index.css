@@ -186,6 +186,14 @@
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 
+  /* No monospace: code-like elements follow the sans voice. */
+  code,
+  kbd,
+  samp,
+  pre {
+    @apply font-sans;
+  }
+
   /* Visible keyboard focus for shell chrome (components draw their own rings) */
   nav button:focus-visible,
   nav a:focus-visible,
@@ -249,9 +257,9 @@
     @apply text-xs text-muted-foreground leading-relaxed;
   }
 
-  /* Monospace for patron IDs and copy codes. */
+  /* Sans for patron IDs and copy codes. */
   .code {
-    @apply font-mono text-sm tracking-tight;
+    @apply font-sans text-sm tracking-tight;
   }
 
   .glass {
@@ -533,4 +541,34 @@ table, thead, tbody, tr, td {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* =============================================
+   REQUIRED FIELD STATES
+   Yellow border until a required control is filled; green once valid.
+   The focus ring still communicates focus; the border keeps the field state.
+   ============================================= */
+
+input:required:not(:disabled),
+select:required:not(:disabled),
+textarea:required:not(:disabled) {
+  border-color: hsl(var(--warning));
+}
+
+input:required:focus-visible,
+select:required:focus-visible,
+textarea:required:focus-visible {
+  border-color: hsl(var(--warning));
+}
+
+input:required:valid:not(:disabled),
+select:required:valid:not(:disabled),
+textarea:required:valid:not(:disabled) {
+  border-color: hsl(var(--success));
+}
+
+input:required:valid:focus-visible,
+select:required:valid:focus-visible,
+textarea:required:valid:focus-visible {
+  border-color: hsl(var(--success));
 }

@@ -287,16 +287,10 @@ export default function Desk() {
         title="Circulation desk"
         description="Live overview of the collection, active loans, overdue items, and eight months of desk activity."
         actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => nav('/catalog')}>
-              <BookOpen className="size-4 text-accent-ink" aria-hidden="true" />
-              Catalog
-            </Button>
-            <Button size="sm" onClick={() => nav('/scan')}>
-              <QrCode className="size-4" aria-hidden="true" />
-              QR Station
-            </Button>
-          </>
+          <Button size="sm" onClick={() => nav('/scan')}>
+            <QrCode className="size-4" aria-hidden="true" />
+            QR Station
+          </Button>
         }
       />
 
@@ -310,7 +304,7 @@ export default function Desk() {
           <div className="grid divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
             <MetricCard
               variant="strip"
-              title="Catalog titles"
+              title="Total titles"
               value={stats.books}
               icon={BookOpen}
               iconColor="primary"
@@ -327,7 +321,7 @@ export default function Desk() {
             />
             <MetricCard
               variant="strip"
-              title="Overdue attention"
+              title="Overdue"
               value={stats.overdue}
               icon={AlertTriangle}
               iconColor={stats.overdue > 0 ? 'rose' : 'amber'}
@@ -339,7 +333,7 @@ export default function Desk() {
             />
             <MetricCard
               variant="strip"
-              title="Circulation volume"
+              title="Book circulation"
               value={totalTrendCheckouts}
               icon={Activity}
               iconColor="blue"
@@ -403,7 +397,7 @@ export default function Desk() {
               </div>
               <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-subtle/60 px-3 py-2">
                 <span className="text-ink-muted">Top reader</span>
-                <span className="truncate font-mono font-semibold text-ink">{insights.reader}</span>
+                <span className="truncate font-sans font-semibold text-ink">{insights.reader}</span>
               </div>
             </div>
           </Panel>
@@ -440,11 +434,8 @@ export default function Desk() {
                         <TableRow key={l.id} className="group">
                           <TableCell>
                             <div className="flex items-center gap-2.5">
-                              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent-soft font-mono text-xs font-semibold text-accent-ink">
-                                {(l.patronCode || 'P').slice(-2)}
-                              </span>
-                              <span className="font-mono text-xs font-semibold text-ink">
-                                {l.patronCode}
+                              <span className="font-sans text-xs font-semibold text-ink">
+                                {l.patronName || l.patronCode}
                               </span>
                             </div>
                           </TableCell>
@@ -466,9 +457,7 @@ export default function Desk() {
                           </TableCell>
                           <TableCell>
                             {l.returnAt ? (
-                              <Badge variant="success" statusDot>
-                                Returned
-                              </Badge>
+                              <Badge variant="success">Returned</Badge>
                             ) : (
                               <Badge variant="info" statusDot>
                                 On loan
@@ -503,7 +492,7 @@ export default function Desk() {
                   title="Overdue attention queue"
                   className="border-b border-line pb-3"
                   action={
-                    <Badge variant={overdue.length > 0 ? 'destructive' : 'success'} statusDot>
+                    <Badge variant={overdue.length > 0 ? 'destructive' : 'success'}>
                       {overdue.length} attention
                     </Badge>
                   }
@@ -532,7 +521,7 @@ export default function Desk() {
                           />
                           <div className="min-w-0">
                             <p className="truncate text-xs font-semibold text-ink">{l.title}</p>
-                            <p className="font-mono text-[11px] text-ink-muted">
+                            <p className="font-sans text-[11px] text-ink-muted">
                               {l.patronCode} · Due {fmt(l.dueAt)}
                             </p>
                           </div>
@@ -700,7 +689,7 @@ export default function Desk() {
                                 {l.title || l.copyCode}
                               </span>
                             </div>
-                            <span className="shrink-0 font-mono text-ink-muted">{l.patronCode}</span>
+                            <span className="shrink-0 font-sans text-ink-muted">{l.patronCode}</span>
                           </div>
                         ))}
                     </div>
@@ -736,7 +725,7 @@ export default function Desk() {
                           />
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-semibold text-ink">{l.title}</p>
-                            <p className="font-mono text-ink-muted">
+                            <p className="font-sans text-ink-muted">
                               {l.patronCode} · Due {fmt(l.dueAt)}
                             </p>
                           </div>
@@ -784,7 +773,7 @@ export default function Desk() {
                               style={{ width: `${max ? (t.n / max) * 100 : 0}%` }}
                             />
                           </div>
-                          <span className="w-6 text-right font-mono text-ink-muted">{t.n}</span>
+                          <span className="w-6 text-right font-sans text-ink-muted">{t.n}</span>
                         </div>
                       ))}
                     </div>

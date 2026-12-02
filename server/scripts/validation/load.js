@@ -29,13 +29,13 @@ function percentile(sortedAsc, p) {
   return sortedAsc[Math.max(0, Math.ceil((p / 100) * sortedAsc.length) - 1)];
 }
 
-async function checkInvariants(pool, { borrowLimit }) {
+async function checkInvariants(pool, { borrowLimit, enabled = true }) {
   const q = async (sql, params) => (await pool.query(sql, params))[0];
   return {
     staleBorrowed: await q("SELECT c.id, c.copyCode FROM BookCopies c LEFT JOIN Loans l ON l.copyId=c.id AND l.returnAt IS NULL WHERE c.status='Borrowed' AND l.id IS NULL"),
     staleAvailable: await q("SELECT c.id, c.copyCode FROM BookCopies c JOIN Loans l ON l.copyId=c.id AND l.returnAt IS NULL WHERE c.status='Available'"),
     duplicateOpenLoans: await q('SELECT copyId, COUNT(*) AS n FROM Loans WHERE returnAt IS NULL GROUP BY copyId HAVING n > 1'),
-    overLimit: await q('SELECT patronId, COUNT(*) AS n FROM Loans WHERE returnAt IS NULL GROUP BY patronId HAVING n > ?', [borrowLimit]),
+    overLimit: enabled ? await q('SELECT patronId, COUNT(*) AS n FROM Loans WHERE returnAt IS NULL GROUP BY patronId HAVING n > ?', [borrowLimit]) : [],
   };
 }
 

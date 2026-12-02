@@ -15,7 +15,9 @@ import { SpineCover } from '../components/ui/book-cover.jsx';
 import { Button, buttonVariants } from '../components/ui/button.jsx';
 import { EmptyState } from '../components/ui/empty-state.jsx';
 import { Input } from '../components/ui/input.jsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.jsx';
 import { PageHeader } from '../components/ui/page-header.jsx';
+import { Pagination } from '../components/ui/pagination.jsx';
 import { Panel } from '../components/ui/panel.jsx';
 import { Skeleton, SkeletonCover } from '../components/ui/skeleton.jsx';
 import {
@@ -32,6 +34,8 @@ const STATUS_TABS = [
   { key: 'Available', label: 'Available' },
   { key: 'On loan', label: 'On loan' },
 ];
+
+const PAGE_SIZE = 12;
 
 function CatalogGridSkeleton() {
   return (
@@ -142,6 +146,7 @@ export default function Catalog() {
   const [statusFilter, setStatusFilter] = useState('');
   const [genreFilter, setGenreFilter] = useState('');
   const [viewMode, setViewMode] = useState(() => localStorage.getItem('catalog_view') || 'grid');
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     let live = true;
@@ -186,6 +191,10 @@ export default function Catalog() {
     return matchQuery && matchStatus && matchGenre;
   });
 
+  const totalPages = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleGroups = groups.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   const callOrCodeLabel = (g) => {
     if (g.classification) return g.classification;
     const firstCode = g.copies[0]?.copyCode;
@@ -223,7 +232,10 @@ export default function Catalog() {
               placeholder="Search title, author, or copy barcode…"
               aria-label="Search catalog by title, author, or copy barcode"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
               className="pl-9 pr-9"
             />
             <Search
@@ -254,7 +266,10 @@ export default function Catalog() {
                   <button
                     key={tab.key || 'all'}
                     type="button"
-                    onClick={() => setStatusFilter(tab.key)}
+                    onClick={() => {
+                      setStatusFilter(tab.key);
+                      setPage(1);
+                    }}
                     aria-pressed={active}
                     className={cn(
                       'inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25',
@@ -270,19 +285,25 @@ export default function Catalog() {
             </div>
 
             {genres.length > 0 && (
-              <select
-                value={genreFilter}
-                onChange={(e) => setGenreFilter(e.target.value)}
-                aria-label="Filter by genre"
-                className="h-9 max-w-full rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink shadow-xs outline-none transition-colors focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-accent/25"
+              <Select
+                value={genreFilter || 'all'}
+                onValueChange={(v) => {
+                  setGenreFilter(v === 'all' ? '' : v);
+                  setPage(1);
+                }}
               >
-                <option value="">All genres</option>
-                {genres.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger aria-label="Filter by genre" className="min-w-[8.5rem]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All genres</SelectItem>
+                  {genres.map((g) => (
+                    <SelectItem key={g} value={g}>
+                      {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
 
             <div
@@ -322,9 +343,6 @@ export default function Catalog() {
               </button>
             </div>
 
-            <Badge variant="neutral">
-              <span className="tabular-nums">{groups.length}</span> showing
-            </Badge>
           </div>
         </div>
       </Panel>
@@ -333,9 +351,10 @@ export default function Catalog() {
       {loading ? (
         viewMode === 'grid' ? <CatalogGridSkeleton /> : <CatalogTableSkeleton />
       ) : groups.length > 0 ? (
-        viewMode === 'grid' ? (
+        <>
+          {viewMode === 'grid' ? (
           <div className="animate-fade-in grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {groups.map((g) => {
+            {visibleGroups.map((g) => {
               const total = g.copies.length;
               const avail = availCount(g.copies);
               const pct = total > 0 ? Math.round((avail / total) * 100) : 0;
@@ -353,14 +372,9 @@ export default function Catalog() {
                         size="md"
                         className="transition-transform duration-200 group-hover:-translate-y-0.5"
                       />
-                      <div className="flex flex-col items-end gap-1.5">
-                        <Badge variant={avail > 0 ? 'success' : 'neutral'} statusDot>
-                          {avail > 0 ? 'Available' : 'Borrowed'}
-                        </Badge>
-                        <span className="rounded-md border border-line bg-surface-subtle px-2 py-0.5 font-mono text-[11px] font-medium text-ink-muted">
-                          {callOrCodeLabel(g)}
-                        </span>
-                      </div>
+                      <span className="rounded-md border border-line bg-surface-subtle px-2 py-0.5 font-sans text-[11px] font-medium text-ink-muted">
+                        {callOrCodeLabel(g)}
+                      </span>
                     </div>
 
                     <div className="min-w-0 space-y-1">
@@ -433,7 +447,7 @@ export default function Catalog() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {groups.map((g) => {
+                {visibleGroups.map((g) => {
                   const total = g.copies.length;
                   const avail = availCount(g.copies);
                   return (
@@ -455,7 +469,7 @@ export default function Catalog() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <span className="font-mono text-xs font-medium text-ink-muted">
+                        <span className="font-sans text-xs font-medium text-ink-muted">
                           {callOrCodeLabel(g)}
                         </span>
                       </TableCell>
@@ -463,14 +477,9 @@ export default function Catalog() {
                         <Badge variant="neutral">{g.genre || 'General'}</Badge>
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Badge variant={avail > 0 ? 'success' : 'neutral'} statusDot>
-                            {avail > 0 ? 'Available' : 'Borrowed'}
-                          </Badge>
-                          <span className="text-xs font-medium tabular-nums text-ink-muted">
-                            {avail}/{total}
-                          </span>
-                        </div>
+                        <span className="text-xs font-medium tabular-nums text-ink-muted">
+                          {avail}/{total}
+                        </span>
                       </TableCell>
                       <TableCell className="text-right">
                         <Button
@@ -488,7 +497,14 @@ export default function Catalog() {
               </TableBody>
             </Table>
           </div>
-        )
+          )}
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            ariaLabel="Catalog pagination"
+          />
+        </>
       ) : (
         <Panel padding="sm">
           <EmptyState
@@ -500,6 +516,7 @@ export default function Catalog() {
               setQ('');
               setStatusFilter('');
               setGenreFilter('');
+              setPage(1);
             }}
           />
         </Panel>

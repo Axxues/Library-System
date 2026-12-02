@@ -181,7 +181,7 @@ export default function Profile() {
 
           <div className="space-y-1">
             <h2 className="font-display text-base font-semibold text-ink">{fullName}</h2>
-            <p className="break-words font-mono text-xs text-ink-muted">
+            <p className="break-words font-sans text-xs text-ink-muted">
               {form.email || 'No email registered'}
             </p>
           </div>
@@ -306,7 +306,7 @@ export default function Profile() {
                     id="profile-postal"
                     value={form.addrPostal}
                     onChange={set('addrPostal')}
-                    className="font-mono"
+                    className="font-sans"
                   />
                 </Field>
               </div>

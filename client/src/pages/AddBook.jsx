@@ -183,7 +183,7 @@ export default function AddBook() {
                     />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
-                    <p className="truncate font-mono text-sm font-bold text-ink">{copy.copyCode}</p>
+                    <p className="truncate font-sans text-sm font-bold text-ink">{copy.copyCode}</p>
                     <p className="truncate font-display text-xs font-medium text-ink-muted">
                       {result.book.title}
                     </p>
@@ -192,7 +192,7 @@ export default function AddBook() {
                     </Badge>
                   </div>
                 </div>
-                <div className="flex items-center justify-between border-t border-line pt-2 font-mono text-[11px] text-ink-muted">
+                <div className="flex items-center justify-between border-t border-line pt-2 font-sans text-[11px] text-ink-muted">
                   <span>Status: Available</span>
                   <span>Condition: Good</span>
                 </div>
@@ -297,7 +297,7 @@ export default function AddBook() {
                 placeholder="e.g. QA76.64 .D47 1994"
                 value={formData.classification}
                 onChange={(e) => updateField('classification', e.target.value)}
-                className="font-mono"
+                className="font-sans"
               />
             </Field>
 
@@ -352,7 +352,7 @@ export default function AddBook() {
                   </Badge>
                 </div>
                 {formData.classification && (
-                  <p className="pt-1 font-mono text-[11px] text-ink-muted">
+                  <p className="pt-1 font-sans text-[11px] text-ink-muted">
                     Call: {formData.classification}
                   </p>
                 )}
@@ -362,7 +362,7 @@ export default function AddBook() {
             <div className="space-y-1.5 rounded-lg border border-line bg-surface-subtle p-3 text-xs">
               <div className="flex justify-between text-ink-muted">
                 <span>Physical copies</span>
-                <span className="font-mono font-semibold tabular-nums text-ink">{copyCount}</span>
+                <span className="font-sans font-semibold tabular-nums text-ink">{copyCount}</span>
               </div>
               <div className="flex justify-between text-ink-muted">
                 <span>Initial condition</span>
@@ -401,7 +401,7 @@ export default function AddBook() {
                   required
                   value={formData.copies}
                   onChange={(e) => updateField('copies', e.target.value)}
-                  className="text-center font-mono text-base font-bold tabular-nums"
+                  className="text-center font-sans text-base font-bold tabular-nums"
                 />
                 <Button
                   type="button"
