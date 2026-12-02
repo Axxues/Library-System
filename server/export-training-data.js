@@ -1,8 +1,8 @@
 // server/export-training-data.js — offline exporter: MariaDB -> ml/data/training.json.
-// Run with `node server/export-training-data.js`; production server never invokes this.
-require('dotenv').config();
-const fs = require('node:fs/promises');
+// Run with `npm run export:training` from server/; production never invokes this.
 const path = require('node:path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+const fs = require('node:fs/promises');
 const { getPool } = require('./db');
 const { buildTrainingData } = require('./ml-training-data');
 

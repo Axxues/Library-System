@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { recommendWithModel, loadModel } = require('../server/ml-recommender');
+const { recommendWithModel, loadModel } = require('../ml/model');
 
 test('model scoring ranks a known vector first', () => {
   const model = { version:1, userIds:[7], itemIds:[1,2], userVectors:[[1,0]], itemVectors:[[1,0],[0,1]], metadata:{}, popularity:{1:0,2:0} };

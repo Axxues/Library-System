@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { buildTrainingData } = require('../server/ml-training-data');
+const { buildTrainingData } = require('../ml-training-data');
 test('buildTrainingData maps raw rows to training json', () => {
   const out = buildTrainingData({
     books: [{ id: 1, title: 'Dune', author: 'Herbert', genre: 'Sci-Fi' }],

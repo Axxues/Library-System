@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { recommend } = require('../server/recommender');
+const { recommend } = require('../ml/recommender');
 const catalog = [
   { id: 1, author: 'Jose Rizal', genre: 'Fiction' },
   { id: 2, author: 'Jose Rizal', genre: 'Fiction' },

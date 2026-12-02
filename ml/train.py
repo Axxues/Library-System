@@ -33,7 +33,7 @@ RANDOM_STATE = 42
 
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_INPUT_PATH = BASE_DIR / "data" / "training.json"
-DEFAULT_ARTIFACT_PATH = BASE_DIR / "artifacts" / "model.json"
+DEFAULT_ARTIFACT_PATH = BASE_DIR.parent / "server" / "ml" / "artifacts" / "model.json"
 
 
 def train(data, factors=DEFAULT_FACTORS, synthetic=False):
@@ -147,7 +147,7 @@ def main(argv=None):
     parser.add_argument("--input", type=Path, default=DEFAULT_INPUT_PATH,
                         help="training JSON (default: ml/data/training.json)")
     parser.add_argument("--output", type=Path, default=DEFAULT_ARTIFACT_PATH,
-                        help="artifact destination (default: ml/artifacts/model.json)")
+                        help="artifact destination (default: server/ml/artifacts/model.json)")
     parser.add_argument("--factors", type=int, default=DEFAULT_FACTORS,
                         help="latent factor count (default: 32)")
     source = parser.add_mutually_exclusive_group()

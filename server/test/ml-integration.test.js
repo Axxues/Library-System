@@ -2,8 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const { getPool } = require('../server/db');
-const { loadModel, recommendWithModel, MODEL_PATH } = require('../server/ml-recommender');
+const { getPool } = require('../db');
+const { loadModel, recommendWithModel, MODEL_PATH } = require('../ml/model');
 
 const BASE = 'http://localhost:4000';
 

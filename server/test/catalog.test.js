@@ -1,7 +1,7 @@
 // test/catalog.test.js — live-DB test, needs seeded MariaDB (same setup as test/db.test.js)
 const test = require('node:test');
 const assert = require('node:assert');
-const { getPool } = require('../server/db');
+const { getPool } = require('../db');
 
 test.after(async () => {
   await getPool().end();

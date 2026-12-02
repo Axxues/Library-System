@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { getPool, getTransaction } = require('../server/db');
+const { getPool, getTransaction } = require('../db');
 
 test.after(async () => {
   await getPool().end();

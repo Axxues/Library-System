@@ -1,7 +1,7 @@
 // test/circulation.test.js — live-API test, needs server on :4000 + seeded MariaDB
 const test = require('node:test');
 const assert = require('node:assert');
-const { getPool } = require('../server/db');
+const { getPool } = require('../db');
 
 test.after(async () => {
   await getPool().end();

@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { recommend } = require('./recommender');
 
-const MODEL_PATH = path.join(__dirname, '..', '..', 'ml', 'artifacts', 'model.json');
+const MODEL_PATH = path.join(__dirname, 'artifacts', 'model.json');
 
 // Node-only: the artifact is read from disk; Python is never started at serve time.
 function vectorsAreFinite(vectors) {
