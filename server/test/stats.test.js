@@ -61,6 +61,17 @@ test('GET /api/stats/overview aggregates over all loans', async () => {
   assert.strictEqual(o.loans.active, await count('SELECT COUNT(*) AS n FROM Loans WHERE returnAt IS NULL'));
 });
 
+test('GET /api/stats/overview returns no replacement characters', async () => {
+  // stats.routes.js once held a Windows-1252 em dash (byte 0x97). Node decoded it
+  // as U+FFFD and the Desk page drew a tofu box for the empty-state placeholders.
+  // Any U+FFFD reaching a client means a source file was saved in a non-UTF-8
+  // encoding, so assert the whole payload is clean.
+  const r = await get('/api/stats/overview');
+  assert.strictEqual(r.status, 200);
+  const raw = JSON.stringify(r.body);
+  assert.ok(!raw.includes('\uFFFD'), 'payload contains U+FFFD — check source file encodings');
+});
+
 test('GET /api/loans pages with limit and offset', async () => {
   const a = await get('/api/loans?limit=100&offset=0');
   const b = await get('/api/loans?limit=100&offset=100');

@@ -176,7 +176,8 @@ export default function Desk() {
   });
   const [recent, setRecent] = useState([]);
   const [trend, setTrend] = useState([]);
-  const [insights, setInsights] = useState({ genre: '—', title: '—', reader: '—' });
+  // 'None', not an em dash: this placeholder has to survive any font delivery.
+  const [insights, setInsights] = useState({ genre: 'None', title: 'None', reader: 'None' });
   const [overdue, setOverdue] = useState([]);
   const [popular, setPopular] = useState([]);
   const toast = useToast();

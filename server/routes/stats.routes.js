@@ -12,7 +12,7 @@ router.get('/overview', auth, async (req, res) => {
   const one = async (sql, params) => (await pool.query(sql, params))[0];
   const top = async (expr) => {
     const [rows] = await pool.query(`SELECT ${expr} AS v, COUNT(*) AS n ${FROM} GROUP BY ${expr} ORDER BY n DESC, v LIMIT 1`);
-    return rows[0] ? rows[0].v : '—';
+    return rows[0] ? rows[0].v : 'None';
   };
 
   const [titles] = await one('SELECT COUNT(*) AS n FROM Books WHERE archivedAt IS NULL');
