@@ -19,4 +19,13 @@ function assertTestDb(name) {
   }
 }
 
-module.exports = { TEST_DB, TEST_PORT, CLIENT_PORT, TEST_BASE, TMP_DIR, RESULTS_DIR, MODEL_FULL, BANNER, assertTestDb };
+const path2 = require('node:path');
+const PROD_ARTIFACT = path2.resolve(__dirname, '..', '..', 'ml', 'artifacts', 'model.json');
+
+function assertNotProdArtifact(p) {
+  if (path2.resolve(String(p)).toLowerCase() === PROD_ARTIFACT.toLowerCase()) {
+    throw new Error('refusing to write the production model artifact ' + PROD_ARTIFACT);
+  }
+}
+
+module.exports = { assertNotProdArtifact, TEST_DB, TEST_PORT, CLIENT_PORT, TEST_BASE, TMP_DIR, RESULTS_DIR, MODEL_FULL, BANNER, assertTestDb };

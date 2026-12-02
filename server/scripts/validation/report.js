@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // Renders RESULTS_DIR/*.json into the Markdown validation report.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -61,10 +61,14 @@ function loadSection(load) {
     out.push(`- Same-copy race: ${r.sameCopyRace.successes} success(es) (expected 1). Borrow-limit race: ${r.limitRace.successes} (expected 3).`);
     out.push(`- Invariants: ${Object.values(r.invariants).every((a) => a.length === 0) ? 'clean' : 'VIOLATED ' + JSON.stringify(r.invariants)}. Logs added ${r.logs.added} vs ${r.logs.okCirculations} successful circulations.`);
     out.push(`- Login storm (80 requests): ${JSON.stringify(r.loginStorm.byStatus)}. Model-file swap under load: ${JSON.stringify(r.modelSwap.byClass)}.`);
-    out.push(`- Defects: ${r.defects}.\n`);
-    out.push('| Endpoint | requests | outcomes | p50 ms | p95 ms | p99 ms |', '|---|---|---|---|---|---|');
+    out.push(`- Defects (5xx other than 503, unexpected 4xx, invalid recommendations): ${r.defects}. This is not a capacity verdict: see the success and shed columns below.`);
+    if (r.modelSwapProbe) out.push(`- Model-swap probe: good artifact stable = ${r.modelSwapProbe.goodStable}, fallback observed for bad artifacts = ${r.modelSwapProbe.fallbackObserved}.`);
+    if (r.retries !== undefined) out.push(`- Client retries on 503 during the run: ${r.retries}; open loans afterwards: ${r.openLoansAfter}.`);
+    out.push('');
+    out.push('| Endpoint | requests | success | shed (503) | outcomes | p50 ok ms | p95 ok ms | p99 ok ms |', '|---|---|---|---|---|---|---|---|');
+    const pct = (x) => (Number.isFinite(x) ? (x * 100).toFixed(1) + '%' : 'n/a');
     for (const [name, e] of Object.entries(r.mixed.perEndpoint)) {
-      out.push(`| ${name} | ${e.count} | ${Object.entries(e.byClass).map(([k, n]) => `${k}: ${n}`).join(', ')} | ${f2(e.p50)} | ${f2(e.p95)} | ${f2(e.p99)} |`);
+      out.push(`| ${name} | ${e.count} | ${pct(e.okRate)} | ${pct(e.shedRate)} | ${Object.entries(e.byClass).map(([k, n]) => `${k}: ${n}`).join(', ')} | ${f2(e.p50)} | ${f2(e.p95)} | ${f2(e.p99)} |`);
     }
     out.push('');
   }
@@ -77,8 +81,17 @@ function browserSection(b) {
     ...b.tabs.map((t) => `| ${t.role} | ${t.url} | ${t.consoleErrors.length ? t.consoleErrors.join('; ') : 'none'} | ${t.failedRequests.length ? t.failedRequests.join('; ') : 'none'} |`), ''].join('\n');
 }
 
-function findingsSection(findings) {
-  if (!findings || !findings.length) return '_none recorded_\n';
+// PowerShell's ConvertTo-Json wraps arrays as { value: [...], Count }; accept both shapes.
+function normalizeFindings(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.flatMap(normalizeFindings);
+  if (Array.isArray(raw.value)) return normalizeFindings(raw.value);
+  return [raw];
+}
+
+function findingsSection(raw) {
+  const findings = normalizeFindings(raw);
+  if (!findings.length) return '_none recorded_\n';
   return ['| ID | Severity | Area | Title | Status |', '|---|---|---|---|---|',
     ...findings.map((f) => `| ${f.id} | ${f.severity} | ${f.area} | ${f.title} | ${f.status} |`), '',
     ...findings.map((f) => `**${f.id}** ${f.repro}\n`)].join('\n');
@@ -118,7 +131,7 @@ function readJson(name) {
   return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
 }
 
-module.exports = { renderReport };
+module.exports = { renderReport, normalizeFindings };
 
 if (require.main === module) {
   const load = {};

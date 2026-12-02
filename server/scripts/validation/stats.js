@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // Thesis Chapter 2 inferential/descriptive statistics: LRR, paired t-test, Likert WM/SD.
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -64,6 +64,7 @@ function regIncompleteBeta(x, a, b) {
 
 // Two-tailed p for Student's t: I_{df/(df+t^2)}(df/2, 1/2).
 function studentTTwoTailedP(t, df) {
+  if (Number.isNaN(t) || !(df >= 1)) return NaN;
   if (!Number.isFinite(t)) return 0;
   return regIncompleteBeta(df / (df + t * t), df / 2, 0.5);
 }
@@ -76,7 +77,8 @@ function pairedTTest(first, second) {
   const sd = n > 1 ? Math.sqrt(diffs.reduce((s, d) => s + (d - meanDiff) ** 2, 0) / (n - 1)) : 0;
   const df = n - 1;
   let t;
-  if (sd === 0) t = meanDiff === 0 ? 0 : Math.sign(meanDiff) * Infinity;
+  if (df < 1) t = NaN;
+  else if (sd === 0) t = meanDiff === 0 ? 0 : Math.sign(meanDiff) * Infinity;
   else t = meanDiff / (sd / Math.sqrt(n));
   return { n, meanDiff, sd, t, df, p: studentTTwoTailedP(t, df) };
 }

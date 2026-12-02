@@ -59,3 +59,10 @@ test('likertBand uses the 4.21/3.41/2.61/1.81 scale after rounding to 2 dp', () 
     assert.strictEqual(b.level, level, String(mean));
   }
 });
+
+test('a NaN t statistic gives NaN p (not "significant"); a single pair does not throw', () => {
+  assert.ok(Number.isNaN(s.studentTTwoTailedP(NaN, 5)));
+  const r = s.pairedTTest([5], [3]);
+  assert.strictEqual(r.n, 1);
+  assert.ok(Number.isNaN(r.p));
+});

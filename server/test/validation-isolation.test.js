@@ -39,3 +39,9 @@ test('ML_MODEL_PATH overrides the artifact path', () => {
 test('MODEL_PATH defaults to the production artifact when ML_MODEL_PATH is unset', () => {
   assert.ok(modelPathWith({}).endsWith(path.join('artifacts', 'model.json')));
 });
+
+test('assertNotProdArtifact refuses the production model artifact', () => {
+  const { assertNotProdArtifact } = require('../scripts/validation/config');
+  assert.throws(() => assertNotProdArtifact(path.join(SERVER_ROOT, 'ml', 'artifacts', 'model.json')), /production/);
+  assert.doesNotThrow(() => assertNotProdArtifact(path.join(SERVER_ROOT, 'tmp-model.json')));
+});

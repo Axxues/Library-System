@@ -32,3 +32,28 @@ test('findings are listed with severity and status', () => {
   const md = renderReport({ findings: [{ id: 'F-9', severity: 'high', area: 'load', title: 'Thing broke', repro: 'do x', status: 'fixed' }] });
   assert.ok(md.includes('F-9') && md.includes('high') && md.includes('Thing broke') && md.includes('fixed'));
 });
+
+test('findings written by PowerShell as {value, Count} are unwrapped and never render "undefined"', () => {
+  const wrapped = { value: [{ id: 'F-1', severity: 'high', area: 'a', title: 'T', repro: 'r', status: 'fixed' }, { id: 'F-2', severity: 'low', area: 'b', title: 'U', repro: 's', status: 'open' }], Count: 2 };
+  const md = renderReport({ findings: wrapped });
+  assert.ok(md.includes('F-1') && md.includes('F-2'));
+  assert.ok(!md.includes('undefined'));
+});
+
+test('load section shows success and shed rates per endpoint and labels the defect check honestly', () => {
+  const tier = {
+    durationMs: 20000, sameCopyRace: { successes: 1 }, limitRace: { successes: 3 }, invariants: { a: [] }, logs: { added: 1, okCirculations: 1 },
+    loginStorm: { byStatus: { 200: 1 } }, modelSwap: { byClass: { ok: 1 } }, defects: 0,
+    mixed: { perEndpoint: { checkout: { count: 10, byClass: { ok: 3, backpressure: 7 }, okRate: 0.3, shedRate: 0.7, p50: 1, p95: 2, p99: 3 } } },
+  };
+  const md = renderReport({ load: { 50: tier } });
+  assert.ok(md.includes('30.0%') && md.includes('70.0%'));
+  assert.ok(md.includes('5xx other than 503'));
+});
+
+test('nested PowerShell wrappers inside an array are flattened into individual findings', () => {
+  const f = (id) => ({ id, severity: 'low', area: 'a', title: 'T' + id, repro: 'r', status: 'open' });
+  const md = renderReport({ findings: [{ value: [f('F-1'), f('F-2')], Count: 2 }, f('F-3')] });
+  for (const id of ['F-1', 'F-2', 'F-3']) assert.ok(md.includes(id), id);
+  assert.ok(!md.includes('undefined'));
+});

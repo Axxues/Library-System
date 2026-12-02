@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // Offline recommender evaluation against thesis Chapter 2: chronological 80/20 split,
 // deployed engine vs standalone tri-hybrid vs popularity, returning vs cold-start.
 const fs = require('node:fs');
@@ -7,7 +7,7 @@ const { spawn } = require('node:child_process');
 const { recommendWithModel, loadModel } = require('../../ml/model');
 const { recommend } = require('../../ml/recommender');
 const { sessionMetrics, aggregate } = require('./metrics');
-const { TMP_DIR } = require('./config');
+const { TMP_DIR, assertNotProdArtifact } = require('./config');
 
 const ML_DIR = path.resolve(__dirname, '..', '..', '..', 'ml');
 const KS = [3, 5, 10];
@@ -85,6 +85,7 @@ function runPython(args, cwd) {
 
 // --real only makes the production loader accept the artifact; reports still say synthetic.
 async function trainModelFile(data, outPath) {
+  assertNotProdArtifact(outPath);
   fs.mkdirSync(TMP_DIR, { recursive: true });
   const input = path.join(TMP_DIR, `train-input-${path.basename(outPath)}`);
   fs.writeFileSync(input, JSON.stringify(data));

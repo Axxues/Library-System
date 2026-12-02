@@ -21,6 +21,9 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > -
     user: process.env.DB_USER || 'root', password: process.env.DB_PASSWORD || '', database: TEST_DB, connectionLimit: 2,
   });
   // --attach reuses an already-running test API (e.g. while browser tabs are open).
+  fs.mkdirSync(TMP_DIR, { recursive: true });
+  const goodCopy = path.join(TMP_DIR, 'model-good-copy.json');
+  fs.copyFileSync(MODEL_FULL, goodCopy);
   const api = process.argv.includes('--attach') ? { stop: async () => {} } : await startTestApi();
   try {
     const token = await login(TEST_BASE);
@@ -32,6 +35,9 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > -
       await pool.query("UPDATE BookCopies SET status='Available'");
     };
     await resetFixtures();
+    // Every tier starts from the same dataset: drop loans/logs added by earlier tiers.
+    await pool.query('DELETE FROM Loans WHERE id > 5000');
+    await pool.query('DELETE FROM Logs');
     const [copies] = await pool.query('SELECT copyCode FROM BookCopies ORDER BY id');
     const copyCodes = copies.map((c) => c.copyCode);
     const patronCodes = Array.from({ length: 200 }, (_, i) => `P-${1001 + i}`);
@@ -41,16 +47,20 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > -
     const out = { banner: BANNER, vus, durationMs };
     out.sameCopyRace = await load.sameCopyRace({ base: TEST_BASE, token, patronCodes: patronCodes.slice(0, vus), copyCode: copyCodes[0] });
     out.limitRace = await load.limitRace({ base: TEST_BASE, token, patronCode: 'P-1250', copyCodes: copyCodes.slice(10, 20) });
+    out.modelSwapProbe = await load.modelSwapProbe({ base: TEST_BASE, modelPath: MODEL_FULL, goodArtifactPath: goodCopy });
     await resetFixtures();
     out.mixed = await load.mixedWorkload({ base: TEST_BASE, token, vus, durationMs, patronCodes, copyCodes });
     await resetFixtures();
     out.modelSwap = await load.modelSwap({
-      base: TEST_BASE, token, modelPath: MODEL_FULL, goodArtifactPath: path.join(TMP_DIR, 'model-good-copy.json'),
+      base: TEST_BASE, token, modelPath: MODEL_FULL, goodArtifactPath: goodCopy,
       durationMs: 10000, patronCodes, copyCodes,
     });
     out.loginStorm = await load.loginStorm({ base: TEST_BASE, n: 80 });
 
     out.invariants = await load.checkInvariants(pool, { borrowLimit });
+    const [[{ n: openLoans }]] = await pool.query('SELECT COUNT(*) AS n FROM Loans WHERE returnAt IS NULL');
+    out.retries = load.circulationCounter.retries;
+    out.openLoansAfter = Number(openLoans);
     const [[{ n: logsAfter }]] = await pool.query("SELECT COUNT(*) AS n FROM Logs WHERE action IN ('checkout','return')");
     out.logs = { added: Number(logsAfter) - Number(logsBefore), okCirculations: load.circulationCounter.ok };
 
@@ -62,6 +72,8 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > -
       invariantsClean: Object.values(out.invariants).every((a) => a.length === 0),
       logsMatchSuccesses: out.logs.added === out.logs.okCirculations,
       noDefects: defects === 0,
+      noStuckLoans: out.openLoansAfter === 0 && out.mixed.successes.checkout === out.mixed.successes.return,
+      modelFallbackObserved: out.modelSwapProbe.ok,
     };
     out.defects = defects;
     fs.mkdirSync(RESULTS_DIR, { recursive: true });
