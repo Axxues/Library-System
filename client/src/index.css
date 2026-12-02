@@ -10,6 +10,11 @@
 
 @layer base {
   :root {
+    /* Pin native form controls (checkbox, radio, select, date picker, scrollbars)
+       to the page theme. Without this the browser follows the operating system,
+       so a light-themed page on a dark-mode machine renders dark checkboxes. */
+    color-scheme: light;
+
     /* Core civic tokens (light) */
     --canvas: 216 28% 96%;           /* mineral stone #F4F6F9 */
     --surface: 0 0% 100%;            /* crisp paper #FFFFFF */
@@ -73,6 +78,9 @@
   }
 
   .dark {
+    /* Form controls follow the dark theme too, not the OS preference. */
+    color-scheme: dark;
+
     /* Core civic tokens (dark) — Facebook-style neutral charcoal + action blue */
     --canvas: 210 4% 10%; /* page canvas #18191A */
     --surface: 210 3% 15%; /* cards, sidebar, navbar #242526 */

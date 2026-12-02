@@ -51,11 +51,11 @@ const PAGE_SIZE = 12;
 function CatalogGridSkeleton() {
   return (
     <div
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
       aria-busy="true"
       aria-label="Loading catalog cards"
     >
-      {Array.from({ length: 8 }).map((_, i) => (
+      {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} className="space-y-4 rounded-xl border border-line bg-surface p-5">
           <div className="flex items-start justify-between gap-3">
             <SkeletonCover size="md" />
@@ -446,7 +446,9 @@ export default function Catalog() {
       ) : groups.length > 0 ? (
         <>
           {viewMode === 'grid' ? (
-          <div className="animate-fade-in grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          /* 3 columns, not 4: each card carries three labelled action buttons and
+             they need the width to sit on one row. */
+          <div className="animate-fade-in grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {visibleGroups.map((g) => {
               const total = g.copies.length;
               const avail = availCount(g.copies);
@@ -512,7 +514,9 @@ export default function Catalog() {
                       </div>
                     </div>
 
-                    <div className="relative flex flex-wrap items-center justify-end gap-2">
+                    {/* nowrap: three labelled buttons need ~284px, so the card grid
+                        is capped at 3 columns (below) to leave room for one row. */}
+                    <div className="relative flex flex-nowrap items-center justify-end gap-1.5">
                       {showArchived ? (
                         <Button
                           size="sm"
@@ -520,6 +524,7 @@ export default function Catalog() {
                           disabled={restoringId === g.id}
                           onClick={() => restoreBook(g)}
                           aria-label={`Unarchive ${g.title}`}
+                          className="whitespace-nowrap px-2"
                         >
                           <ArchiveRestore className="size-3.5 text-accent-ink" aria-hidden="true" />
                           {restoringId === g.id ? 'Restoring…' : 'Unarchive'}
@@ -532,7 +537,7 @@ export default function Catalog() {
                           variant="outline"
                           onClick={() => setArchiving(g)}
                           aria-label={`Archive ${g.title}`}
-                          className="text-destructive-ink"
+                          className="whitespace-nowrap px-2 text-destructive-ink"
                         >
                           <Archive className="size-3.5" aria-hidden="true" />
                           Archive
@@ -543,6 +548,7 @@ export default function Catalog() {
                         variant="outline"
                         onClick={() => navigate(`/catalog/book/${g.id}/edit`)}
                         aria-label={`Edit ${g.title}`}
+                        className="whitespace-nowrap px-2"
                       >
                         <Pencil className="size-3.5" aria-hidden="true" />
                         Edit
@@ -551,7 +557,7 @@ export default function Catalog() {
                         aria-hidden="true"
                         className={cn(
                           buttonVariants({ size: 'sm', variant: 'outline' }),
-                          'pointer-events-none'
+                          'pointer-events-none whitespace-nowrap px-2'
                         )}
                       >
                         <BookOpen className="size-3.5 text-accent-ink" aria-hidden="true" />
