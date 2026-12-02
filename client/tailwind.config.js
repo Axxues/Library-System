@@ -1,4 +1,8 @@
-const plugin = require('tailwindcss/plugin');
+// Tailwind v3 ships CommonJS with no "exports" map, so the extensionless
+// 'tailwindcss/plugin' only resolves through a bundler. Naming the file makes
+// the import work under Node's own ESM loader too, which is what Render uses.
+import plugin from 'tailwindcss/plugin.js';
+import animate from 'tailwindcss-animate';
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -174,7 +178,7 @@ export default {
     },
   },
   plugins: [
-    require("tailwindcss-animate"),
+    animate,
     plugin(({ addUtilities }) => {
       addUtilities({
         '.text-balance': { 'text-wrap': 'balance' },
