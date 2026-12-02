@@ -17,9 +17,10 @@ async function auth(req, res, next) {
   }
   try {
     const pool = await getPool();
-    const [rows] = await pool.query('SELECT role, hash FROM Users WHERE id=?', [payload.id]);
+    const [rows] = await pool.query('SELECT role, hash, active FROM Users WHERE id=?', [payload.id]);
     const user = rows[0];
-    if (!user || payload.pv !== fingerprint(user.hash)) {
+    // A disabled account's open sessions stop working immediately.
+    if (!user || Number(user.active) === 0 || payload.pv !== fingerprint(user.hash)) {
       return res.status(401).json({ error: 'login required' });
     }
     // The database is authoritative for the role, so demoting an admin takes

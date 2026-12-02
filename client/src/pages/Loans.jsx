@@ -5,22 +5,28 @@ import {
   Clock,
   Eye,
   History,
+  MoreVertical,
   RotateCcw,
   Search,
   X,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { cn } from '../lib/cn.js';
+import { useMedia } from '../lib/media.js';
+import { Avatar } from '../components/ui/avatar.jsx';
 import { withBusyRetry } from '../lib/busy-retry.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { BusyBanner } from '../components/ui/busy-banner.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu.jsx';
 import { EmptyState } from '../components/ui/empty-state.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { PageHeader } from '../components/ui/page-header.jsx';
+import { Pagination } from '../components/ui/pagination.jsx';
 import { Panel } from '../components/ui/panel.jsx';
+import { useToast } from '../components/ui/toast.jsx';
 import { Skeleton, SkeletonCover } from '../components/ui/skeleton.jsx';
 import {
   Table,
@@ -127,20 +133,25 @@ function LoansTableSkeleton() {
 }
 
 const PAGE_SIZE = 100;
+const LIST_PAGE_SIZE = 10;
 
 export default function Loans() {
+  const { coverFor, avatarFor } = useMedia();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(1);
   const [f, setF] = useState('');
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [counts, setCounts] = useState(null);
   const [dataState, setDataState] = useState(null); // null | 'retrying' | 'failed'
   const [actionBusy, setActionBusy] = useState(null);
+  const toast = useToast();
   const [notice, setNotice] = useState(null);
   const [detailLoan, setDetailLoan] = useState(null);
+  const [confirmLoan, setConfirmLoan] = useState(null);
   const [patronMap, setPatronMap] = useState({});
   const nameFor = (l) => l?.patronName || patronMap[l?.patronCode] || l?.patronCode;
 
@@ -198,6 +209,7 @@ export default function Loans() {
       firstSearch.current = false;
       return;
     }
+    setPage(1);
     load(f, debouncedQ);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedQ]);
@@ -212,7 +224,7 @@ export default function Loans() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ patronCode: loan.patronCode, copyCode: loan.copyCode, action: 'return' }),
       });
-      setNotice({ ok: true, text: `Checked in ${loan.title || loan.copyCode}.` });
+      toast.success(`Checked in ${loan.title || loan.copyCode} successfully.`);
       load(f);
       refreshCounts();
     } catch (err) {
@@ -227,10 +239,20 @@ export default function Loans() {
 
   const switchTab = (status) => {
     setNotice(null);
+    setPage(1);
     load(status);
   };
 
   const list = rows;
+  const totalPages = Math.max(1, Math.ceil(list.length / LIST_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleRows = list.slice((currentPage - 1) * LIST_PAGE_SIZE, currentPage * LIST_PAGE_SIZE);
+
+  // Rows arrive from the server in chunks; fetch the next chunk as the reader nears the end.
+  useEffect(() => {
+    if (hasMore && !loading && !loadingMore && currentPage >= totalPages - 1) loadMore();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasMore, loading, loadingMore, currentPage, totalPages]);
 
   return (
     <div className="space-y-6 text-ink">
@@ -345,15 +367,17 @@ export default function Loans() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {list.map((l) => {
+              {visibleRows.map((l) => {
                 const dueInfo = getDueInfo(l.dueAt, l.returnAt);
                 return (
                   <TableRow key={l.id} className="group">
                     <TableCell>
                       <div className="flex items-center gap-2.5">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-accent-soft font-sans text-xs font-semibold text-accent-ink">
-                          {(l.patronCode || 'P').slice(-2)}
-                        </span>
+                        <Avatar
+                          src={avatarFor(l.patronCode)}
+                          label={(l.patronCode || 'P').slice(-2)}
+                          className="size-8 rounded-md border border-line bg-accent-soft font-sans text-xs font-semibold text-accent-ink"
+                        />
                         <div className="min-w-0">
                           <p className="truncate text-xs font-semibold text-ink">{nameFor(l)}</p>
                           <p className="font-sans text-[11px] text-ink-muted">{l.patronCode}</p>
@@ -362,7 +386,7 @@ export default function Loans() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <SpineCover title={l.title} genre={l.genre} src={l.coverUrl} size="sm" />
+                        <SpineCover title={l.title} genre={l.genre} src={coverFor(l)} size="sm" />
                         <div className="min-w-0 max-w-[260px]">
                           <p
                             className="truncate text-sm font-semibold text-ink transition-colors group-hover:text-accent-ink"
@@ -394,36 +418,39 @@ export default function Loans() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={statusBadgeVariant(dueInfo.variant)} statusDot>
+                      <Badge variant={statusBadgeVariant(dueInfo.variant)}>
                         {dueInfo.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setDetailLoan(l)}
-                          aria-label={`Details for ${l.title || l.copyCode}`}
-                          title="View details"
-                        >
-                          <Eye className="size-3.5 text-accent-ink" aria-hidden="true" />
-                          <span className="sr-only">Details</span>
-                        </Button>
-                        {!l.returnAt && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
                           <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={actionBusy === l.id}
-                            onClick={() => handleReturn(l)}
-                            aria-label={`One-click check-in for ${l.title || l.copyCode}`}
-                            title="One-click check-in"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Actions for ${l.title || l.copyCode}`}
+                            className="size-8 text-ink-muted hover:text-ink"
                           >
-                            <RotateCcw className="size-3.5 text-accent-ink" aria-hidden="true" />
-                            {actionBusy === l.id ? 'Checking in…' : 'Check in'}
+                            <MoreVertical className="size-4" aria-hidden="true" />
                           </Button>
-                        )}
-                      </div>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                          <DropdownMenuItem onSelect={() => setDetailLoan(l)}>
+                            <Eye className="size-3.5" aria-hidden="true" />
+                            View details
+                          </DropdownMenuItem>
+                          {!l.returnAt && (
+                            <DropdownMenuItem
+                              className="text-accent-ink"
+                              disabled={actionBusy === l.id}
+                              onSelect={() => setConfirmLoan(l)}
+                            >
+                              <RotateCcw className="size-3.5" aria-hidden="true" />
+                              {actionBusy === l.id ? 'Checking in…' : 'Check in'}
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 );
@@ -448,13 +475,45 @@ export default function Loans() {
         )}
       </div>
 
-      {hasMore && !loading && (
-        <div className="flex justify-center">
-          <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
-            {loadingMore ? 'Loading...' : 'Show more'}
-          </Button>
-        </div>
+      {!loading && list.length > 0 && (
+        <Pagination
+          page={currentPage}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          ariaLabel="Circulation activity pagination"
+        />
       )}
+
+      {/* Check-in confirmation */}
+      <Dialog open={!!confirmLoan} onClose={() => !actionBusy && setConfirmLoan(null)} className="max-w-md">
+        {confirmLoan && (
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <h2 className="font-display text-base font-semibold text-ink">Check in this book?</h2>
+              <p className="text-sm text-ink-muted">
+                <span className="font-semibold text-ink">{confirmLoan.title || confirmLoan.copyCode}</span>{' '}
+                <span className="font-sans">({confirmLoan.copyCode})</span> borrowed by{' '}
+                <span className="font-semibold text-ink">{nameFor(confirmLoan)}</span> will be marked as returned.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2.5 border-t border-line pt-4">
+              <Button variant="outline" disabled={!!actionBusy} onClick={() => setConfirmLoan(null)}>
+                Cancel
+              </Button>
+              <Button
+                disabled={!!actionBusy}
+                onClick={async () => {
+                  await handleReturn(confirmLoan);
+                  setConfirmLoan(null);
+                }}
+              >
+                <RotateCcw className="size-4" aria-hidden="true" />
+                {actionBusy ? 'Checking in…' : 'Confirm check-in'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
 
       {/* Loan Detail Dialog */}
       <Dialog open={!!detailLoan} onClose={() => setDetailLoan(null)}>
@@ -470,7 +529,7 @@ export default function Loans() {
               </div>
 
               <div className="flex items-center gap-3">
-                <SpineCover title={detailLoan.title} genre={detailLoan.genre} src={detailLoan.coverUrl} size="md" />
+                <SpineCover title={detailLoan.title} genre={detailLoan.genre} src={coverFor(detailLoan)} size="md" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-ink">{detailLoan.title || detailLoan.copyCode}</p>
                   <p className="font-sans text-xs text-ink-muted">{detailLoan.copyCode}</p>
@@ -515,10 +574,10 @@ export default function Loans() {
                     variant="outline"
                     disabled={actionBusy === detailLoan.id}
                     onClick={() => {
-                      handleReturn(detailLoan);
+                      setConfirmLoan(detailLoan);
                       setDetailLoan(null);
                     }}
-                    aria-label="One-click check-in"
+                    aria-label="Check in"
                   >
                     <RotateCcw className="size-4 text-accent-ink" aria-hidden="true" />
                     Check in

@@ -15,8 +15,8 @@ router.get('/overview', auth, async (req, res) => {
     return rows[0] ? rows[0].v : '—';
   };
 
-  const [titles] = await one('SELECT COUNT(*) AS n FROM Books');
-  const [copies] = await one("SELECT COUNT(*) AS n, COALESCE(SUM(status='Available'),0) AS available FROM BookCopies");
+  const [titles] = await one('SELECT COUNT(*) AS n FROM Books WHERE archivedAt IS NULL');
+  const [copies] = await one("SELECT COUNT(*) AS n, COALESCE(SUM(status='Available'),0) AS available FROM BookCopies WHERE archivedAt IS NULL");
   const [od] = await one('SELECT COUNT(DISTINCT patronId) AS n FROM Loans WHERE returnAt IS NULL AND dueAt < NOW()');
   const summary = await loanSummary();
   const monthRows = await one('SELECT YEAR(checkoutAt) AS y, MONTH(checkoutAt) AS m, COUNT(*) AS n FROM Loans WHERE checkoutAt >= ? GROUP BY y, m', [since]);

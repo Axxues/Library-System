@@ -24,6 +24,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     return res.status(401).json({ error: 'bad credentials' });
   }
   loginFailures.succeed(req);
+  if (Number(u.active) === 0) return res.status(403).json({ error: 'account disabled' });
   if (u.totpEnabled) return res.json({ totpRequired: true, userId: u.id });
   res.json({ token: signToken(u), role: u.role });
 });
@@ -36,6 +37,7 @@ router.post('/totp', totpLimiter, async (req, res) => {
   if (!u || !u.totpEnabled || !authenticator.check(String(code || ''), u.totpSecret || '')) {
     return res.status(401).json({ error: 'bad code' });
   }
+  if (Number(u.active) === 0) return res.status(403).json({ error: 'account disabled' });
   res.json({ token: signToken(u), role: u.role });
 });
 

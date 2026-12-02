@@ -67,3 +67,33 @@ test('PUT round-trips and 404s unknown code', async () => {
   const missing = await fetch(BASE + '/api/patrons/NOPE-000', { method: 'PUT', headers: H, body: JSON.stringify({ firstName: 'A', lastName: 'B' }) });
   assert.strictEqual(missing.status, 404);
 });
+
+test('PATCH /:code/active disables and re-enables, keeps history, blocks while books are out', async () => {
+  const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await login() };
+  const pool = await getPool();
+  const created = await (await fetch(BASE + '/api/patrons', { method: 'POST', headers: H, body: JSON.stringify({ firstName: 'Dis', lastName: 'Able' + Date.now() }) })).json();
+  const patch = (code, body) => fetch(BASE + '/api/patrons/' + code + '/active', { method: 'PATCH', headers: H, body: JSON.stringify(body) });
+  try {
+    assert.strictEqual((await patch(created.code, { active: 'no' })).status, 400);
+    assert.strictEqual((await patch('NOPE-000', { active: false })).status, 404);
+
+    const off = await patch(created.code, { active: false });
+    assert.strictEqual(off.status, 200);
+    assert.strictEqual(Number((await off.json()).active), 0);
+    const listed = await (await fetch(BASE + '/api/patrons', { headers: H })).json();
+    assert.ok(listed.find((p) => p.code === created.code), 'disabled patron must stay in the directory');
+
+    const on = await patch(created.code, { active: true });
+    assert.strictEqual(Number((await on.json()).active), 1);
+
+    const [[copy]] = await pool.query('SELECT id FROM BookCopies LIMIT 1');
+    const [[p]] = await pool.query('SELECT id FROM Patrons WHERE code=?', [created.code]);
+    await pool.query('INSERT INTO Loans (patronId, copyId, dueAt) VALUES (?,?,NOW() + INTERVAL 7 DAY)', [p.id, copy.id]);
+    const blocked = await patch(created.code, { active: false });
+    assert.strictEqual(blocked.status, 409);
+    assert.deepStrictEqual(await blocked.json(), { error: 'patron still has books on loan' });
+  } finally {
+    await pool.query('DELETE FROM Loans WHERE patronId=(SELECT id FROM Patrons WHERE code=?)', [created.code]);
+    await pool.query('DELETE FROM Patrons WHERE code=?', [created.code]);
+  }
+});

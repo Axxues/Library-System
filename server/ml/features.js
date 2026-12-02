@@ -36,7 +36,7 @@ async function buildRecs(tx, patronId, scannedBookId) {
   // baseline fallback when the artifact is missing or has no vector for a patron.
   // Only titles with a copy on the shelf are worth putting on a receipt (thesis: top available titles).
   // The scanned title stays in the catalog passed to the ranker so its author/genre still shape the scores.
-  const [avail] = await tx.conn.query('SELECT bookId, SUM(status=\'Available\') AS available FROM BookCopies GROUP BY bookId');
+  const [avail] = await tx.conn.query('SELECT c.bookId, SUM(c.status=\'Available\') AS available FROM BookCopies c JOIN Books b ON b.id=c.bookId WHERE b.archivedAt IS NULL AND c.archivedAt IS NULL GROUP BY c.bookId');
   const availableIds = new Set(avail.filter((r) => Number(r.available) > 0).map((r) => r.bookId));
   const candidates = cat.filter((b) => availableIds.has(b.id) || b.id === scannedBookId);
   const ids = recommendWithModel({ patronId, scannedBookId, catalog: candidates, historyIds: hist, model: getModel(), k: 5, coBorrow: coMap, popularity: popMap });

@@ -1,3 +1,5 @@
+const { sharesGenre } = require('./genres');
+
 // Tri-hybrid baseline: content affinity, co-borrow signal, and popularity.
 // The ML layer falls back to this when no usable artifact/vector exists.
 function recommend(historyIds, scannedBook, catalog, coBorrow, popularity, k = 5) {
@@ -12,7 +14,7 @@ function recommend(historyIds, scannedBook, catalog, coBorrow, popularity, k = 5
       let s = 0;
       if (scannedBook) {
         if (b.author === scannedBook.author) s += 3;
-        if (b.genre === scannedBook.genre) s += 2;
+        if (b.genre === scannedBook.genre || sharesGenre(b.genre, scannedBook.genre)) s += 2;
       }
       s += coMap[b.id] || 0;
       const pop = popularity?.[b.id] || 0;

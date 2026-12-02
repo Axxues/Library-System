@@ -28,6 +28,11 @@ export default function Login({ theme, setTheme }) {
   const [busy, setBusy] = useState(false);
   const usernameInputRef = useRef(null);
 
+  // The one-click demo buttons hand out an admin session, so they are shown
+  // while developing and hidden from a production build unless deliberately
+  // enabled with VITE_SHOW_DEMO_LOGINS=true. A public URL must not offer them.
+  const showDemoLogins = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGINS === 'true';
+
   const go = async (creds = f) => {
     setBusy(true);
     setErr('');
@@ -228,43 +233,45 @@ export default function Login({ theme, setTheme }) {
                   Browse the book catalog
                 </Link>
 
-                <div className="space-y-3 border-t border-line pt-4">
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
-                      <span>Demo desk access</span>
-                      <span className="font-sans text-[11px]">staff1</span>
+                {showDemoLogins && (
+                  <div className="space-y-3 border-t border-line pt-4">
+                    <div>
+                      <div className="mb-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
+                        <span>Demo desk access</span>
+                        <span className="font-sans text-[11px]">staff1</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => go({ username: 'staff1', password: 'staff123' })}
+                        disabled={busy}
+                        className="w-full"
+                      >
+                        <KeyRound className="size-3.5 text-accent-ink" aria-hidden="true" />
+                        Fill &amp; sign in with test staff account
+                      </Button>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => go({ username: 'staff1', password: 'staff123' })}
-                      disabled={busy}
-                      className="w-full"
-                    >
-                      <KeyRound className="size-3.5 text-accent-ink" aria-hidden="true" />
-                      Fill &amp; sign in with test staff account
-                    </Button>
-                  </div>
 
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
-                      <span>Demo admin access</span>
-                      <span className="font-sans text-[11px]">admin</span>
+                    <div>
+                      <div className="mb-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
+                        <span>Demo admin access</span>
+                        <span className="font-sans text-[11px]">admin</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => go({ username: 'admin', password: 'admin123' })}
+                        disabled={busy}
+                        className="w-full"
+                      >
+                        <ShieldCheck className="size-3.5 text-accent-ink" aria-hidden="true" />
+                        Fill &amp; sign in with test admin account
+                      </Button>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => go({ username: 'admin', password: 'admin123' })}
-                      disabled={busy}
-                      className="w-full"
-                    >
-                      <ShieldCheck className="size-3.5 text-accent-ink" aria-hidden="true" />
-                      Fill &amp; sign in with test admin account
-                    </Button>
                   </div>
-                </div>
+                )}
               </form>
             ) : (
               <div className="space-y-4">

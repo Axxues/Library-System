@@ -4,21 +4,32 @@ import {
   BookOpen,
   LayoutGrid,
   List,
+  MoreVertical,
+  Pencil,
   Plus,
   Search,
+  Tags,
+  Archive,
+  ArchiveRestore,
   X,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { cn } from '../lib/cn.js';
+import { isAdmin } from '../lib/session.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
 import { Button, buttonVariants } from '../components/ui/button.jsx';
+import { Dialog } from '../components/ui/dialog.jsx';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu.jsx';
 import { EmptyState } from '../components/ui/empty-state.jsx';
+import { GenreBadges } from '../components/ui/genre-badges.jsx';
+import { hasGenre, uniqueGenres } from '../lib/genres.js';
 import { Input } from '../components/ui/input.jsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.jsx';
+import { SearchSelect } from '../components/ui/search-select.jsx';
 import { PageHeader } from '../components/ui/page-header.jsx';
 import { Pagination } from '../components/ui/pagination.jsx';
 import { Panel } from '../components/ui/panel.jsx';
+import { useToast } from '../components/ui/toast.jsx';
 import { Skeleton, SkeletonCover } from '../components/ui/skeleton.jsx';
 import {
   Table,
@@ -126,7 +137,7 @@ function groupByTitle(items) {
         title: r.title,
         author: r.author,
         genre: r.genre,
-        cover: r.cover,
+        cover: r.coverUrl,
         classification: r.classification,
         copies: [],
       };
@@ -140,6 +151,13 @@ function groupByTitle(items) {
 
 export default function Catalog() {
   const navigate = useNavigate();
+  const admin = isAdmin();
+  const toast = useToast();
+  const [archiving, setArchiving] = useState(null);
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveError, setArchiveError] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
+  const [restoringId, setRestoringId] = useState(null);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
@@ -147,10 +165,23 @@ export default function Catalog() {
   const [genreFilter, setGenreFilter] = useState('');
   const [viewMode, setViewMode] = useState(() => localStorage.getItem('catalog_view') || 'grid');
   const [page, setPage] = useState(1);
+  const [managedGenres, setManagedGenres] = useState([]);
 
   useEffect(() => {
     let live = true;
-    api('/api/catalog')
+    api('/api/genres')
+      .then((d) => {
+        if (live && Array.isArray(d)) setManagedGenres(d);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    api(showArchived ? '/api/catalog?archived=1' : '/api/catalog')
       .then((d) => {
         if (live && Array.isArray(d)) setRows(d);
       })
@@ -161,14 +192,63 @@ export default function Catalog() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [showArchived]);
+
+  const toggleArchived = () => {
+    setLoading(true);
+    setRows([]);
+    setPage(1);
+    setStatusFilter('');
+    setGenreFilter('');
+    setShowArchived((v) => !v);
+  };
+
+  const restoreBook = async (g) => {
+    setRestoringId(g.id);
+    try {
+      await api(`/api/catalog/${encodeURIComponent(g.id)}/unarchive`, { method: 'POST' });
+      setRows((prev) => prev.filter((r) => r.id !== g.id));
+      toast.success(`“${g.title}” unarchived successfully.`);
+    } catch (e) {
+      toast.error(e.message === 'unreachable' ? 'Cannot reach the server at localhost:4000.' : e.message || 'Could not unarchive this book.');
+    } finally {
+      setRestoringId(null);
+    }
+  };
 
   const setAndSaveView = (mode) => {
     setViewMode(mode);
     localStorage.setItem('catalog_view', mode);
   };
 
-  const genres = Array.from(new Set(rows.map((r) => r.genre).filter(Boolean))).sort();
+  const confirmArchive = async () => {
+    if (!archiving) return;
+    setArchiveBusy(true);
+    setArchiveError('');
+    try {
+      await api(`/api/catalog/${encodeURIComponent(archiving.id)}/archive`, { method: 'POST' });
+      setRows((prev) => prev.filter((r) => r.id !== archiving.id));
+      toast.success(`“${archiving.title}” archived successfully.`);
+      setArchiving(null);
+    } catch (e) {
+      setArchiveError(
+        e.message === 'unreachable' ? 'Cannot reach the server at localhost:4000.' : e.message || 'Could not archive this book.'
+      );
+    } finally {
+      setArchiveBusy(false);
+    }
+  };
+
+  // Every managed genre is offered (even ones no book uses yet), plus any genre found on a book.
+  const genreOptions = (() => {
+    const counts = new Map(managedGenres.map((g) => [g.name.toLowerCase(), { name: g.name, books: g.books }]));
+    uniqueGenres(rows.map((r) => r.genre)).forEach((name) => {
+      if (!counts.has(name.toLowerCase())) counts.set(name.toLowerCase(), { name, books: 0 });
+    });
+    return Array.from(counts.values())
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((g) => ({ value: g.name, label: g.name, hint: g.books }));
+  })();
   // Group by title first so multi-copy availability reflects true inventory under every filter.
   const allGroups = groupByTitle(rows);
   const totalCopies = rows.filter((r) => r.copyCode).length;
@@ -187,7 +267,7 @@ export default function Catalog() {
       (statusFilter === 'Available'
         ? avail > 0
         : g.copies.some((c) => c.status !== 'Available'));
-    const matchGenre = !genreFilter || g.genre === genreFilter;
+    const matchGenre = !genreFilter || hasGenre(g.genre, genreFilter);
     return matchQuery && matchStatus && matchGenre;
   });
 
@@ -217,17 +297,23 @@ export default function Catalog() {
           </Badge>
         }
         actions={
-          <Button onClick={() => navigate('/catalog/new')}>
-            <Plus className="size-4" aria-hidden="true" />
-            Add book
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => navigate('/genres/new')}>
+              <Tags className="size-4 text-accent-ink" aria-hidden="true" />
+              Add genre
+            </Button>
+            <Button onClick={() => navigate('/catalog/new')}>
+              <Plus className="size-4" aria-hidden="true" />
+              Add book
+            </Button>
+          </>
         }
       />
 
       {/* Unified filter toolbar */}
       <Panel padding="sm">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative w-full lg:max-w-md">
+          <div className="relative w-full lg:min-w-0 lg:max-w-md lg:flex-1">
             <Input
               placeholder="Search title, author, or copy barcode…"
               aria-label="Search catalog by title, author, or copy barcode"
@@ -254,7 +340,7 @@ export default function Catalog() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
             <div
               className="flex h-9 items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1"
               role="group"
@@ -284,26 +370,33 @@ export default function Catalog() {
               })}
             </div>
 
-            {genres.length > 0 && (
-              <Select
-                value={genreFilter || 'all'}
-                onValueChange={(v) => {
-                  setGenreFilter(v === 'all' ? '' : v);
+            {genreOptions.length > 0 && (
+              <SearchSelect
+                value={genreFilter}
+                onChange={(v) => {
+                  setGenreFilter(v);
                   setPage(1);
                 }}
+                options={genreOptions}
+                allLabel="All genres"
+                ariaLabel="Filter by genre"
+                searchPlaceholder="Search genres…"
+                emptyText="No genres match"
+              />
+            )}
+
+            {admin && (
+              <Button
+                variant={showArchived ? 'default' : 'outline'}
+                className="size-9 px-0"
+                size="icon"
+                onClick={toggleArchived}
+                aria-pressed={showArchived}
+                aria-label="Archived books"
+                title="Archived books"
               >
-                <SelectTrigger aria-label="Filter by genre" className="min-w-[8.5rem]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All genres</SelectItem>
-                  {genres.map((g) => (
-                    <SelectItem key={g} value={g}>
-                      {g}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <Archive className="size-4" aria-hidden="true" />
+              </Button>
             )}
 
             <div
@@ -382,18 +475,20 @@ export default function Catalog() {
                         className="line-clamp-2 font-display text-sm font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-accent-ink"
                         title={g.title}
                       >
-                        <Link
-                          to={`/catalog/book/${g.id}`}
-                          className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none"
-                        >
-                          {g.title}
-                        </Link>
+                        {showArchived ? (
+                          g.title
+                        ) : (
+                          <Link
+                            to={`/catalog/book/${g.id}`}
+                            className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none"
+                          >
+                            {g.title}
+                          </Link>
+                        )}
                       </h2>
                       <p className="truncate text-xs text-ink-muted">{g.author}</p>
                       <div className="pt-1">
-                        <Badge variant="neutral" className="text-[11px]">
-                          {g.genre || 'General'}
-                        </Badge>
+                        <GenreBadges genre={g.genre} badgeClassName="text-[11px]" />
                       </div>
                     </div>
                   </div>
@@ -417,7 +512,41 @@ export default function Catalog() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end">
+                    <div className="relative flex flex-wrap items-center justify-end gap-2">
+                      {showArchived ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={restoringId === g.id}
+                          onClick={() => restoreBook(g)}
+                          aria-label={`Unarchive ${g.title}`}
+                        >
+                          <ArchiveRestore className="size-3.5 text-accent-ink" aria-hidden="true" />
+                          {restoringId === g.id ? 'Restoring…' : 'Unarchive'}
+                        </Button>
+                      ) : (
+                        <>
+                      {admin && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setArchiving(g)}
+                          aria-label={`Archive ${g.title}`}
+                          className="text-destructive-ink"
+                        >
+                          <Archive className="size-3.5" aria-hidden="true" />
+                          Archive
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(`/catalog/book/${g.id}/edit`)}
+                        aria-label={`Edit ${g.title}`}
+                      >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        Edit
+                      </Button>
                       <span
                         aria-hidden="true"
                         className={cn(
@@ -428,6 +557,8 @@ export default function Catalog() {
                         <BookOpen className="size-3.5 text-accent-ink" aria-hidden="true" />
                         View copies
                       </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -458,6 +589,7 @@ export default function Catalog() {
                           <div className="min-w-0 max-w-[320px]">
                             <button
                               type="button"
+                              disabled={showArchived}
                               onClick={() => navigate(`/catalog/book/${g.id}`)}
                               title={g.title}
                               className="block max-w-full truncate rounded-sm text-left font-display text-sm font-semibold text-ink transition-colors group-hover:text-accent-ink outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
@@ -474,7 +606,7 @@ export default function Catalog() {
                         </span>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="neutral">{g.genre || 'General'}</Badge>
+                        <GenreBadges genre={g.genre} />
                       </TableCell>
                       <TableCell>
                         <span className="text-xs font-medium tabular-nums text-ink-muted">
@@ -482,14 +614,49 @@ export default function Catalog() {
                         </span>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => navigate(`/catalog/book/${g.id}`)}
-                        >
-                          <BookOpen className="size-3.5 text-accent-ink" aria-hidden="true" />
-                          View
-                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              aria-label={`Actions for ${g.title}`}
+                              className="size-8 text-ink-muted hover:text-ink"
+                            >
+                              <MoreVertical className="size-4" aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent>
+                            {showArchived ? (
+                              <DropdownMenuItem
+                                disabled={restoringId === g.id}
+                                onSelect={() => restoreBook(g)}
+                              >
+                                <ArchiveRestore className="size-3.5" aria-hidden="true" />
+                                {restoringId === g.id ? 'Restoring…' : 'Unarchive'}
+                              </DropdownMenuItem>
+                            ) : (
+                              <>
+                                <DropdownMenuItem onSelect={() => navigate(`/catalog/book/${g.id}`)}>
+                                  <BookOpen className="size-3.5" aria-hidden="true" />
+                                  View
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => navigate(`/catalog/book/${g.id}/edit`)}>
+                                  <Pencil className="size-3.5" aria-hidden="true" />
+                                  Edit
+                                </DropdownMenuItem>
+                                {admin && (
+                                  <DropdownMenuItem
+                                    onSelect={() => setArchiving(g)}
+                                    className="text-destructive-ink data-[highlighted]:bg-destructive/[0.12] data-[highlighted]:text-destructive-ink"
+                                  >
+                                    <Archive className="size-3.5" aria-hidden="true" />
+                                    Archive
+                                  </DropdownMenuItem>
+                                )}
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   );
@@ -509,8 +676,12 @@ export default function Catalog() {
         <Panel padding="sm">
           <EmptyState
             icon={BookOpen}
-            title="No books found"
-            description="No titles match the current search or filter selection. Reset the filters to see the full collection."
+            title={showArchived ? 'No archived books' : 'No books found'}
+            description={
+              showArchived
+                ? 'Books you archive will appear here so they can be restored.'
+                : 'No titles match the current search or filter selection. Reset the filters to see the full collection.'
+            }
             actionText="Reset search"
             onAction={() => {
               setQ('');
@@ -521,6 +692,53 @@ export default function Catalog() {
           />
         </Panel>
       )}
+
+      <Dialog
+        open={!!archiving}
+        onClose={() => {
+          if (!archiveBusy) {
+            setArchiving(null);
+            setArchiveError('');
+          }
+        }}
+        className="max-w-md"
+      >
+        {archiving && (
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <h2 className="font-display text-base font-semibold text-ink">Archive this book?</h2>
+              <p className="text-sm text-ink-muted">
+                <span className="font-semibold text-ink">{archiving.title}</span> and all of its{' '}
+                {archiving.copies.length} {archiving.copies.length === 1 ? 'copy' : 'copies'} will be hidden from the catalog. Borrowing history is kept.
+              </p>
+            </div>
+            {archiveError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/[0.12] p-3 text-xs text-destructive-ink"
+              >
+                {archiveError}
+              </p>
+            )}
+            <div className="flex justify-end gap-2.5 border-t border-line pt-4">
+              <Button
+                variant="outline"
+                disabled={archiveBusy}
+                onClick={() => {
+                  setArchiving(null);
+                  setArchiveError('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button variant="destructive" disabled={archiveBusy} onClick={confirmArchive}>
+                <Archive className="size-4" aria-hidden="true" />
+                {archiveBusy ? 'Archiving…' : 'Archive book'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

@@ -1,0 +1,105 @@
+# Retrains the ALS recommender and commits the artifact.
+#
+# The API serves recommendations in pure Node from server/ml/artifacts/model.json,
+# so the only thing that needs Python is the training step. Running it here
+# rather than inside the API means the free hosting tier needs no Python and no
+# persistent disk: the refreshed artifact is committed, which redeploys the
+# service with the new model.
+#
+# Requires repository secrets (Settings -> Secrets and variables -> Actions):
+#   DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME DB_SSL
+# Use the same managed database the API talks to.
+name: Train recommender
+
+on:
+  workflow_dispatch:
+    inputs:
+      factors:
+        description: Latent factor count
+        required: false
+        default: "32"
+  schedule:
+    # Weekly, Monday 03:00 UTC. The API also falls back to baseline rankings
+    # when the artifact is missing, so a missed run degrades rather than breaks.
+    - cron: "0 3 * * 1"
+
+# Never run two trainings at once; the second would race on the artifact file.
+concurrency:
+  group: train-recommender
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ml/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          npm --prefix server ci
+          python -m pip install --upgrade pip
+          python -m pip install -r ml/requirements.txt
+
+      # The exporter writes ml/data/training.json, which stays git-ignored.
+      - name: Export loan history
+        working-directory: server
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_SSL: ${{ secrets.DB_SSL }}
+        run: node export-training-data.js
+
+      # Below these thresholds ALS fits an all-zero matrix and produces vectors
+      # that personalise nobody, so leave the current artifact in place instead.
+      - name: Check there is enough data to train on
+        id: guard
+        run: |
+          node -e '
+            const fs = require("fs");
+            const d = require("./ml/data/training.json");
+            const loans = d.loans.length, patrons = d.patrons.length, books = d.books.length;
+            console.log(`exported ${loans} loans, ${patrons} patrons, ${books} books`);
+            const ok = loans >= 20 && patrons >= 3 && books >= 5;
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `train=${ok}\n`);
+            if (!ok) console.log("not enough data yet; keeping the existing artifact");
+          '
+
+      - name: Train
+        if: steps.guard.outputs.train == 'true'
+        run: |
+          python ml/train.py \
+            --input ml/data/training.json \
+            --output server/ml/artifacts/model.json \
+            --factors "${{ github.event.inputs.factors || 32 }}" \
+            --real
+
+      - name: Commit the refreshed artifact
+        if: steps.guard.outputs.train == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add server/ml/artifacts/model.json
+          if git diff --cached --quiet; then
+            echo "artifact unchanged; nothing to commit"
+            exit 0
+          fi
+          git commit -m "ml: retrain recommender on $(date -u +%Y-%m-%d)"
+          git push

@@ -80,7 +80,7 @@ const SECTIONS = [
   },
   {
     id: 'members',
-    title: 'Register a borrower',
+    title: 'Register a patron',
     subtitle: 'Identity, contact, address — then the card and its QR pass.',
     icon: Users,
     steps: [

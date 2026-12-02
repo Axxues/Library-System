@@ -9,12 +9,16 @@ import {
 } from 'lucide-react';
 import { api } from '../api.js';
 import { cn } from '../lib/cn.js';
+import { PhotoCropper } from '../components/photo-cropper.jsx';
+import { ConfirmDialog } from '../components/ui/confirm-dialog.jsx';
+import { imageFileError } from '../lib/upload.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Field } from '../components/ui/field.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { PageHeader } from '../components/ui/page-header.jsx';
 import { Panel, PanelHeader } from '../components/ui/panel.jsx';
+import { useToast } from '../components/ui/toast.jsx';
 
 const empty = {
   firstName: '',
@@ -31,25 +35,11 @@ const empty = {
   avatar: null,
 };
 
-function downscale(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      const s = 128 / Math.max(img.width, img.height);
-      c.width = Math.round(img.width * s);
-      c.height = Math.round(img.height * s);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL('image/jpeg', 0.8));
-    };
-    img.onerror = reject;
-    img.src = URL.createObjectURL(file);
-  });
-}
-
 export default function Profile() {
+  const toast = useToast();
   const [form, setForm] = useState(empty);
+  const [cropFile, setCropFile] = useState(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [role, setRole] = useState('');
   const [msg, setMsg] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
@@ -81,25 +71,33 @@ export default function Profile() {
     };
   }, []);
 
-  const pick = async (e) => {
+  const pick = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    try {
-      const dataUrl = await downscale(file);
-      if (dataUrl.length > 50000) {
-        setIsSuccess(false);
-        setMsg('Picture still too large after shrink.');
-        return;
-      }
-      setMsg('');
-      setForm((f) => ({ ...f, avatar: dataUrl }));
-    } catch {
+    const problem = imageFileError(file);
+    if (problem) {
       setIsSuccess(false);
-      setMsg('Could not read that image.');
+      setMsg(problem);
+      return;
     }
+    setMsg('');
+    setCropFile(file);
   };
 
-  const save = async (e) => {
+  const applyCrop = (dataUrl) => {
+    setCropFile(null);
+    if (dataUrl.length > 50000) {
+      setIsSuccess(false);
+      setMsg('Picture still too large after shrink.');
+      return;
+    }
+    setMsg('');
+    setForm((f) => ({ ...f, avatar: dataUrl }));
+  };
+
+  // Submitting only validates; the profile is saved once the confirmation modal is accepted.
+  const requestSave = (e) => {
     e?.preventDefault();
     setMsg('');
     if (!form.firstName || !form.lastName) {
@@ -107,6 +105,10 @@ export default function Profile() {
       setMsg('First and last name are required.');
       return;
     }
+    setConfirmOpen(true);
+  };
+
+  const save = async () => {
     setBusy(true);
     try {
       await api('/api/profile', {
@@ -116,13 +118,15 @@ export default function Profile() {
       });
       const staff = JSON.parse(localStorage.getItem('staff') || '{}');
       localStorage.setItem('staff', JSON.stringify({ ...staff, avatar: form.avatar || null }));
-      setIsSuccess(true);
-      setMsg('Profile saved successfully.');
+      window.dispatchEvent(new CustomEvent('stlu-profile-changed', { detail: { avatar: form.avatar || null } }));
+      setMsg('');
+      toast.success('Profile saved successfully.');
     } catch (err) {
       setIsSuccess(false);
       setMsg(err.message === 'unreachable' ? 'Cannot reach the server.' : err.message);
     } finally {
       setBusy(false);
+      setConfirmOpen(false);
     }
   };
 
@@ -195,10 +199,11 @@ export default function Profile() {
           <p className="text-xs leading-relaxed text-ink-muted">
             JPG or PNG, resized and stored with your record.
           </p>
+          <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onConfirm={applyCrop} title="Crop your photo" />
         </Panel>
 
         {/* Right column: Personal & Address form */}
-        <form onSubmit={save} className="space-y-6">
+        <form onSubmit={requestSave} className="space-y-6">
           <Panel className="space-y-5">
             <PanelHeader
               icon={ShieldCheck}
@@ -321,6 +326,16 @@ export default function Profile() {
           </Panel>
         </form>
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Save profile changes?"
+        description="Your name, contact details, address and photo will be updated on your staff record."
+        confirmLabel="Save changes"
+        busy={busy}
+        onConfirm={save}
+        onClose={() => setConfirmOpen(false)}
+      />
     </div>
   );
 }

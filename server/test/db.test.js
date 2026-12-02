@@ -29,7 +29,7 @@ test('effective columns and defaults exist', async () => {
   // Windows MariaDB runs with lower_case_table_names=1, so information_schema
   // reports TABLE_NAME in lowercase; compare keys case-insensitively.
   const names = new Set(cols.map((c) => `${c.TABLE_NAME}.${c.COLUMN_NAME}`.toLowerCase()));
-  for (const c of ['BookCopies.condition','BookCopies.conditionNote','Books.cover','Patrons.avatar','Users.totpSecret','Users.accent']) {
+  for (const c of ['BookCopies.condition','BookCopies.conditionNote','Books.cover','Patrons.avatar','Users.totpSecret','Users.accent','Users.active']) {
     assert.ok(names.has(c.toLowerCase()), 'missing column ' + c);
   }
   const [checks] = await pool.query(

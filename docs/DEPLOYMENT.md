@@ -1,5 +1,8 @@
 # Deploying the Sto. Tomas Library system (library PC)
 
+> Hosting it on the public internet instead? See [DEPLOY-FREE.md](DEPLOY-FREE.md) for the $0 cloud
+> setup. This guide covers the LAN install on the library's own PC.
+
 One Windows PC runs MySQL (XAMPP) and the Node API. The API also serves the website, so staff and
 kiosk PCs just open `http://<server-address>:4000/` (kiosk: `/lookup`).
 
@@ -59,8 +62,10 @@ Restore: create an empty database, then `mysql -u root LibraryDB < backups\Libra
 
 ## Known gaps (decide deliberately)
 
-- **Demo accounts**: `admin/admin123` and `staff1/staff123`, and the one-click demo buttons on the
-  login page, are still present. Remove the buttons and change both passwords before real use.
+- **Demo accounts**: `admin/admin123` and `staff1/staff123` are still the seeded passwords. The
+  one-click demo buttons on the login page are now hidden from production builds (they show only in
+  `npm run dev`, or when built with `VITE_SHOW_DEMO_LOGINS=true`). Change both passwords before real
+  use.
 - **MySQL `root` has no password** (XAMPP default, reachable only from this PC). The API no longer
   uses it. Set a root password in phpMyAdmin if other people use this PC, then update `DB_ADMIN_PASSWORD`.
 - **HTTPS is off by default.** Passwords and tokens travel unencrypted on the LAN. To enable it,

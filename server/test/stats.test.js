@@ -47,9 +47,9 @@ test('GET /api/stats/overview aggregates over all loans', async () => {
   assert.strictEqual(r.status, 200);
   const o = r.body;
   assert.strictEqual(o.loans.total, await count('SELECT COUNT(*) AS n FROM Loans'));
-  assert.strictEqual(o.catalog.titles, await count('SELECT COUNT(*) AS n FROM Books'));
-  assert.strictEqual(o.catalog.copies, await count('SELECT COUNT(*) AS n FROM BookCopies'));
-  assert.strictEqual(o.catalog.available, await count("SELECT COUNT(*) AS n FROM BookCopies WHERE status='Available'"));
+  assert.strictEqual(o.catalog.titles, await count('SELECT COUNT(*) AS n FROM Books WHERE archivedAt IS NULL'));
+  assert.strictEqual(o.catalog.copies, await count('SELECT COUNT(*) AS n FROM BookCopies WHERE archivedAt IS NULL'));
+  assert.strictEqual(o.catalog.available, await count("SELECT COUNT(*) AS n FROM BookCopies WHERE archivedAt IS NULL AND status='Available'"));
   assert.strictEqual(o.trend.length, 8);
   const since = new Date(); since.setDate(1); since.setHours(0, 0, 0, 0); since.setMonth(since.getMonth() - 7);
   assert.strictEqual(o.trend.reduce((s, t) => s + t.n, 0), await count('SELECT COUNT(*) AS n FROM Loans WHERE checkoutAt >= ?', [since]));

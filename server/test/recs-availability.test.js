@@ -14,7 +14,7 @@ function stubTx({ available }) {
     [/SELECT DISTINCT b\.id/, () => []],
     [/JOIN Loans l2/, () => []],
     [/LEFT JOIN Loans l ON/, () => [{ id: 1, n: 9 }, { id: 2, n: 8 }, { id: 3, n: 1 }]],
-    [/FROM BookCopies GROUP BY bookId/, () => books.map((b) => ({ bookId: b.id, available: available.includes(b.id) ? 1 : 0 }))],
+    [/FROM BookCopies c JOIN Books b ON b\.id=c\.bookId WHERE b\.archivedAt IS NULL AND c\.archivedAt IS NULL GROUP BY c\.bookId/, () => books.map((b) => ({ bookId: b.id, available: available.includes(b.id) ? 1 : 0 }))],
   ];
   return { conn: { query: async (sql) => { const hit = rules.find(([re]) => re.test(sql.trim())); if (!hit) throw new Error('unexpected SQL: ' + sql); return [hit[1]()]; } } };
 }

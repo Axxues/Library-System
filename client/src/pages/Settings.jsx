@@ -18,8 +18,10 @@ import { Field } from '../components/ui/field.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { PageHeader } from '../components/ui/page-header.jsx';
 import { Panel, PanelHeader } from '../components/ui/panel.jsx';
+import { useToast } from '../components/ui/toast.jsx';
 
 export default function Settings() {
+  const toast = useToast();
   const [msg, setMsg] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
@@ -32,9 +34,15 @@ export default function Settings() {
   const [disablePw, setDisablePw] = useState('');
   const [disableBusy, setDisableBusy] = useState(false);
 
+  // Successes pop up as a toast; problems stay inline next to the form.
   const notice = (text, success = false) => {
+    if (success) {
+      setMsg('');
+      toast.success(text);
+      return;
+    }
     setMsg(text);
-    setIsSuccess(success);
+    setIsSuccess(false);
   };
 
   useEffect(() => {

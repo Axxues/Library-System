@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, BookOpen, Printer, QrCode, Wrench } from 'lucide-react';
+import { AlertCircle, Archive, ArchiveRestore, ArrowLeft, BookOpen, Minus, MoreVertical, Pencil, Plus, Printer, QrCode, Wrench } from 'lucide-react';
 import { api, API_BASE } from '../api.js';
 import { cn } from '../lib/cn.js';
 import { isAdmin } from '../lib/session.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
-import { Button } from '../components/ui/button.jsx';
+import { Button, buttonVariants } from '../components/ui/button.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
 import { EmptyState } from '../components/ui/empty-state.jsx';
 import { Field } from '../components/ui/field.jsx';
+import { GenreBadges } from '../components/ui/genre-badges.jsx';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu.jsx';
+import { Input } from '../components/ui/input.jsx';
 import { Panel, PanelHeader } from '../components/ui/panel.jsx';
+import { useToast } from '../components/ui/toast.jsx';
 import { Skeleton, SkeletonCover } from '../components/ui/skeleton.jsx';
 import {
   Table,
@@ -88,10 +92,23 @@ function DetailSkeleton() {
 
 export default function BookDetail() {
   const admin = isAdmin();
+  const toast = useToast();
   const { id } = useParams();
   const [rows, setRows] = useState(null);
   const [activeLoans, setActiveLoans] = useState({});
   const [qrCopy, setQrCopy] = useState(null);
+  const [picked, setPicked] = useState([]);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [addBusy, setAddBusy] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addQty, setAddQty] = useState(1);
+  const [copyErr, setCopyErr] = useState('');
+  const [archiveTarget, setArchiveTarget] = useState(null);
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveErr, setArchiveErr] = useState('');
+  const [archivedCopies, setArchivedCopies] = useState([]);
+  const [restoringCode, setRestoringCode] = useState(null);
+  const [restoreErr, setRestoreErr] = useState('');
   const [condOpen, setCondOpen] = useState(false);
   const [condBusy, setCondBusy] = useState(false);
   const [condErr, setCondErr] = useState('');
@@ -103,14 +120,16 @@ export default function BookDetail() {
     return Promise.all([
       api('/api/catalog').catch(() => null),
       api('/api/loans?status=active').catch(() => null),
-    ]).then(([cat, loans]) => {
+      admin ? api(`/api/catalog/${encodeURIComponent(id)}/archived-copies`).catch(() => null) : null,
+    ]).then(([cat, loans, archived]) => {
       if (!isLive()) return;
       setRows(cat ? pickFamily(cat, id) : []);
       if (Array.isArray(loans)) {
         setActiveLoans(Object.fromEntries(loans.map((l) => [l.copyCode, l])));
       }
+      if (Array.isArray(archived)) setArchivedCopies(archived);
     });
-  }, [id]);
+  }, [id, admin]);
 
   useEffect(() => {
     let live = true;
@@ -145,6 +164,7 @@ export default function BookDetail() {
       });
       setCondBusy(false);
       setCondOpen(false);
+      toast.success(`Condition of ${selectedCopy.copyCode} updated successfully.`);
       fetchBook();
     } catch (e) {
       setCondBusy(false);
@@ -153,6 +173,63 @@ export default function BookDetail() {
           ? 'Cannot reach the server at localhost:4000.'
           : e.message || 'Could not save condition.'
       );
+    }
+  };
+
+  const addQtyNum = Math.max(1, Math.min(50, Number(addQty) || 1));
+
+  const handleRestoreCopy = async (code) => {
+    setRestoringCode(code);
+    setRestoreErr('');
+    try {
+      await api(`/api/copies/${encodeURIComponent(code)}/unarchive`, { method: 'POST' });
+      toast.success(`${code} unarchived successfully.`);
+      await fetchBook();
+    } catch (e) {
+      setRestoreErr(
+        e.message === 'unreachable' ? 'Cannot reach the server at localhost:4000.' : e.message || 'Could not restore this copy.'
+      );
+    } finally {
+      setRestoringCode(null);
+    }
+  };
+
+  const handleArchiveCopy = async () => {
+    if (!archiveTarget) return;
+    setArchiveBusy(true);
+    setArchiveErr('');
+    try {
+      await api(`/api/copies/${encodeURIComponent(archiveTarget.copyCode)}/archive`, { method: 'POST' });
+      toast.success(`${archiveTarget.copyCode} archived successfully.`);
+      setArchiveTarget(null);
+      await fetchBook();
+    } catch (e) {
+      setArchiveErr(
+        e.message === 'unreachable' ? 'Cannot reach the server at localhost:4000.' : e.message || 'Could not archive this copy.'
+      );
+    } finally {
+      setArchiveBusy(false);
+    }
+  };
+
+  const handleAddCopy = async () => {
+    setAddBusy(true);
+    setCopyErr('');
+    try {
+      await api(`/api/catalog/${encodeURIComponent(id)}/copies`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ count: addQtyNum }),
+      });
+      setAddOpen(false);
+      toast.success(`${addQtyNum} ${addQtyNum === 1 ? 'copy' : 'copies'} added successfully.`);
+      await fetchBook();
+    } catch (e) {
+      setCopyErr(
+        e.message === 'unreachable' ? 'Cannot reach the server at localhost:4000.' : e.message || 'Could not add a copy.'
+      );
+    } finally {
+      setAddBusy(false);
     }
   };
 
@@ -186,6 +263,12 @@ export default function BookDetail() {
   const avail = copies.filter((r) => r.status === 'Available').length;
   const now = new Date();
 
+  const pickedCodes = copies.map((c) => c.copyCode).filter((code) => picked.includes(code));
+  const allPicked = copies.length > 0 && pickedCodes.length === copies.length;
+  const togglePick = (code) =>
+    setPicked((prev) => (prev.includes(code) ? prev.filter((x) => x !== code) : [...prev, code]));
+  const toggleAll = () => setPicked(allPicked ? [] : copies.map((c) => c.copyCode));
+
   return (
     <div className="space-y-6 text-ink">
       {/* Breadcrumb back link */}
@@ -204,15 +287,19 @@ export default function BookDetail() {
       {/* Architectural summary panel */}
       <Panel>
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-          <SpineCover title={book.title} genre={book.genre} src={book.cover} size="lg" />
+          <SpineCover title={book.title} genre={book.genre} src={book.coverUrl} size="lg" />
 
           <div className="min-w-0 flex-1 space-y-4">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-medium text-ink-muted">Title record</p>
-                <Badge variant={avail > 0 ? 'success' : 'warning'} statusDot>
-                  {avail > 0 ? `${avail} of ${copies.length} available` : 'All copies on loan'}
-                </Badge>
+                <Link
+                  to={`/catalog/book/${encodeURIComponent(id)}/edit`}
+                  className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                >
+                  <Pencil className="size-3.5 text-accent-ink" aria-hidden="true" />
+                  Edit
+                </Link>
               </div>
               <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-[1.75rem]">
                 {book.title}
@@ -225,11 +312,11 @@ export default function BookDetail() {
               <div>
                 <dt className="text-xs font-medium text-ink-muted">Genre</dt>
                 <dd className="mt-1">
-                  <Badge variant="neutral">{book.genre || 'General'}</Badge>
+                  <GenreBadges genre={book.genre} />
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-medium text-ink-muted">Call number</dt>
+                <dt className="text-xs font-medium text-ink-muted">Shelf Location</dt>
                 <dd className="mt-1 font-sans text-xs font-semibold text-ink">
                   {book.classification || 'Unclassified'}
                 </dd>
@@ -259,10 +346,35 @@ export default function BookDetail() {
             title="Copy inventory"
             subtitle="Inspect copy availability, physical condition grades, active borrowers, and printable QR labels."
             action={
-              <Badge variant="neutral">
-                <span className="tabular-nums">{copies.length}</span>{' '}
-                {copies.length === 1 ? 'copy' : 'copies'}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setCopyErr('');
+                    setAddQty(1);
+                    setAddOpen(true);
+                  }}
+                >
+                  <Plus className="size-3.5 text-accent-ink" aria-hidden="true" />
+                  Add copy
+                </Button>
+                {copies.length > 1 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={pickedCodes.length === 0}
+                    onClick={() => setBatchOpen(true)}
+                  >
+                    <Printer className="size-3.5 text-accent-ink" aria-hidden="true" />
+                    Print selected QR{pickedCodes.length > 0 ? ` (${pickedCodes.length})` : ''}
+                  </Button>
+                )}
+                <Badge variant="neutral">
+                  <span className="tabular-nums">{copies.length}</span>{' '}
+                  {copies.length === 1 ? 'copy' : 'copies'}
+                </Badge>
+              </div>
             }
           />
         </div>
@@ -271,6 +383,17 @@ export default function BookDetail() {
           <Table className="min-w-[680px]">
             <TableHeader>
               <TableRow>
+                {copies.length > 1 && (
+                  <TableHead className="w-10">
+                    <input
+                      type="checkbox"
+                      checked={allPicked}
+                      onChange={toggleAll}
+                      aria-label="Select all copies for QR printing"
+                      className="size-4 cursor-pointer accent-[hsl(var(--accent))]"
+                    />
+                  </TableHead>
+                )}
                 <TableHead>Copy code</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Condition</TableHead>
@@ -285,6 +408,17 @@ export default function BookDetail() {
                 const condLabel = c.condition || 'Good';
                 return (
                   <TableRow key={c.copyCode}>
+                    {copies.length > 1 && (
+                      <TableCell className="w-10">
+                        <input
+                          type="checkbox"
+                          checked={pickedCodes.includes(c.copyCode)}
+                          onChange={() => togglePick(c.copyCode)}
+                          aria-label={`Select ${c.copyCode} for QR printing`}
+                          className="size-4 cursor-pointer accent-[hsl(var(--accent))]"
+                        />
+                      </TableCell>
+                    )}
                     <TableCell className="font-sans text-xs font-semibold text-ink">
                       {c.copyCode}
                     </TableCell>
@@ -348,10 +482,36 @@ export default function BookDetail() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button size="sm" variant="outline" onClick={() => setQrCopy(c)}>
-                        <QrCode className="size-3.5 text-accent-ink" aria-hidden="true" />
-                        QR label
-                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Actions for ${c.copyCode}`}
+                            className="size-8 text-ink-muted hover:text-ink"
+                          >
+                            <MoreVertical className="size-4" aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                          <DropdownMenuItem onSelect={() => setQrCopy(c)}>
+                            <QrCode className="size-3.5" aria-hidden="true" />
+                            QR label
+                          </DropdownMenuItem>
+                          {admin && (
+                            <DropdownMenuItem
+                              className="text-destructive-ink data-[highlighted]:text-destructive-ink"
+                              onSelect={() => {
+                                setArchiveErr('');
+                                setArchiveTarget(c);
+                              }}
+                            >
+                              <Archive className="size-3.5" aria-hidden="true" />
+                              Archive
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 );
@@ -364,6 +524,148 @@ export default function BookDetail() {
           </div>
         )}
       </Panel>
+
+      {/* Archived copies — admins can restore them */}
+      {admin && archivedCopies.length > 0 && (
+        <Panel padding="none" className="overflow-hidden">
+          <div className="border-b border-line px-5 py-4 sm:px-6">
+            <PanelHeader
+              icon={Archive}
+              title="Archived copies"
+              subtitle="Hidden from the catalog and unavailable for borrowing. Restore a copy to put it back on the shelf."
+              action={
+                <Badge variant="neutral">
+                  <span className="tabular-nums">{archivedCopies.length}</span>{' '}
+                  {archivedCopies.length === 1 ? 'copy' : 'copies'}
+                </Badge>
+              }
+            />
+          </div>
+          {restoreErr && (
+            <p role="alert" className="border-b border-line px-5 py-2.5 text-xs text-destructive-ink sm:px-6">
+              {restoreErr}
+            </p>
+          )}
+          <ul className="divide-y divide-line">
+            {archivedCopies.map((c) => (
+              <li key={c.copyCode} className="flex items-center justify-between gap-3 px-5 py-3 sm:px-6">
+                <div className="min-w-0">
+                  <p className="font-sans text-xs font-semibold text-ink">{c.copyCode}</p>
+                  <p className="text-xs text-ink-muted">
+                    Condition: {c.condition || 'Good'}
+                    {c.archivedAt ? ` · archived ${fmtDate(c.archivedAt)}` : ''}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={restoringCode === c.copyCode}
+                  onClick={() => handleRestoreCopy(c.copyCode)}
+                  aria-label={`Unarchive copy ${c.copyCode}`}
+                >
+                  <ArchiveRestore className="size-3.5 text-accent-ink" aria-hidden="true" />
+                  {restoringCode === c.copyCode ? 'Restoring…' : 'Unarchive'}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      {/* Add copies dialog — choose how many copies to register */}
+      <Dialog open={addOpen} onClose={() => !addBusy && setAddOpen(false)} className="max-w-md">
+        <div className="space-y-4">
+          <div className="border-b border-line pb-3">
+            <h2 className="font-display text-base font-semibold tracking-tight text-ink">Add copies</h2>
+            <p className="truncate text-xs text-ink-muted">{book.title}</p>
+          </div>
+
+          {copyErr && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/[0.12] p-3 text-xs text-destructive-ink"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{copyErr}</span>
+            </div>
+          )}
+
+          <Field label="Quantity (1–50)" htmlFor="add-copy-qty">
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setAddQty((q) => Math.max(1, (Number(q) || 1) - 1))}
+                disabled={addBusy || addQtyNum <= 1}
+                aria-label="Remove one copy"
+              >
+                <Minus className="size-4" aria-hidden="true" />
+              </Button>
+              <Input
+                id="add-copy-qty"
+                type="number"
+                min="1"
+                max="50"
+                value={addQty}
+                onChange={(e) => setAddQty(e.target.value)}
+                className="text-center font-sans text-base font-bold tabular-nums"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setAddQty((q) => Math.min(50, (Number(q) || 1) + 1))}
+                disabled={addBusy || addQtyNum >= 50}
+                aria-label="Add one more copy"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
+          </Field>
+
+          <div className="flex items-center justify-end gap-2.5 border-t border-line pt-3">
+            <Button variant="outline" disabled={addBusy} onClick={() => setAddOpen(false)}>
+              Cancel
+            </Button>
+            <Button disabled={addBusy} onClick={handleAddCopy}>
+              {addBusy ? 'Adding…' : `Add ${addQtyNum} ${addQtyNum === 1 ? 'copy' : 'copies'}`}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* Archive copy confirmation */}
+      <Dialog open={!!archiveTarget} onClose={() => !archiveBusy && setArchiveTarget(null)} className="max-w-md">
+        {archiveTarget && (
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <h2 className="font-display text-base font-semibold text-ink">Archive this copy?</h2>
+              <p className="text-sm text-ink-muted">
+                <span className="font-sans font-semibold text-ink">{archiveTarget.copyCode}</span> will be hidden from
+                the catalog and can no longer be borrowed. Its borrowing history is kept.
+              </p>
+            </div>
+            {archiveErr && (
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/[0.12] p-3 text-xs text-destructive-ink"
+              >
+                {archiveErr}
+              </p>
+            )}
+            <div className="flex justify-end gap-2.5 border-t border-line pt-4">
+              <Button variant="outline" disabled={archiveBusy} onClick={() => setArchiveTarget(null)}>
+                Cancel
+              </Button>
+              <Button variant="destructive" disabled={archiveBusy} onClick={handleArchiveCopy}>
+                <Archive className="size-4" aria-hidden="true" />
+                {archiveBusy ? 'Archiving…' : 'Archive copy'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
 
       {/* Condition editor dialog — Good / Worn / Damaged */}
       <Dialog open={condOpen} onClose={() => setCondOpen(false)}>
@@ -442,11 +744,48 @@ export default function BookDetail() {
         </div>
       </Dialog>
 
+      {/* Printable sheet of several QR spine labels */}
+      <Dialog open={batchOpen && pickedCodes.length > 0} onClose={() => setBatchOpen(false)} className="max-w-3xl">
+        <div className="space-y-4">
+          <div className="border-b border-line pb-3 text-center print:hidden">
+            <p className="text-xs font-medium text-accent-ink">Spine labels · ready to print</p>
+            <h2 className="mt-1 font-display text-base font-semibold tracking-tight text-ink">{book.title}</h2>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              {pickedCodes.length} {pickedCodes.length === 1 ? 'label' : 'labels'} selected
+            </p>
+          </div>
+
+          <div className="print-area custom-scrollbar grid max-h-[55vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
+            {pickedCodes.map((code) => (
+              <div
+                key={code}
+                className="break-inside-avoid rounded-lg border border-line bg-white p-3 text-center"
+              >
+                <img
+                  src={`${API_BASE}/api/qr/${code}`}
+                  alt={`QR code for ${code}`}
+                  className="mx-auto size-36 object-contain"
+                />
+                <p className="mt-2 font-sans text-xs font-bold text-slate-900">{code}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-center gap-3 border-t border-line pt-3 print:hidden">
+            <Button variant="outline" onClick={() => window.print()}>
+              <Printer className="size-4" aria-hidden="true" />
+              Print labels
+            </Button>
+            <Button onClick={() => setBatchOpen(false)}>Done</Button>
+          </div>
+        </div>
+      </Dialog>
+
       {/* Printable QR spine label dialog */}
       <Dialog open={!!qrCopy} onClose={() => setQrCopy(null)} className="max-w-md">
         {qrCopy && (
           <div className="space-y-4 text-center">
-            <div className="border-b border-line pb-3">
+            <div className="border-b border-line pb-3 print:hidden">
               <p className="text-xs font-medium text-accent-ink">Spine label · ready to print</p>
               <h2 className="mt-1 font-display text-base font-semibold tracking-tight text-ink">
                 {book.title}
@@ -454,7 +793,7 @@ export default function BookDetail() {
               <p className="mt-0.5 font-sans text-xs text-ink-muted">{qrCopy.copyCode}</p>
             </div>
 
-            <div className="mx-auto inline-block rounded-lg border border-line bg-white p-4 shadow-xs">
+            <div className="print-area mx-auto inline-block rounded-lg border border-line bg-white p-4 shadow-xs">
               <img
                 src={`${API_BASE}/api/qr/${qrCopy.copyCode}`}
                 alt={`QR code for ${qrCopy.copyCode}`}
@@ -463,7 +802,7 @@ export default function BookDetail() {
               <p className="mt-2 font-sans text-xs font-bold text-slate-900">{qrCopy.copyCode}</p>
             </div>
 
-            <div className="flex items-center justify-center gap-3 border-t border-line pt-3">
+            <div className="flex items-center justify-center gap-3 border-t border-line pt-3 print:hidden">
               <Button variant="outline" onClick={() => window.print()}>
                 <Printer className="size-4" aria-hidden="true" />
                 Print label

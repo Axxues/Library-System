@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api.js';
 import { cn } from '../lib/cn.js';
+import { useMedia } from '../lib/media.js';
 import { withBusyRetry } from '../lib/busy-retry.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { BusyBanner } from '../components/ui/busy-banner.jsx';
@@ -26,6 +27,7 @@ import { EmptyState } from '../components/ui/empty-state.jsx';
 import { MetricCard } from '../components/ui/metric-card.jsx';
 import { PageHeader } from '../components/ui/page-header.jsx';
 import { Panel, PanelHeader } from '../components/ui/panel.jsx';
+import { useToast } from '../components/ui/toast.jsx';
 import { Skeleton, SkeletonCircle, SkeletonCover } from '../components/ui/skeleton.jsx';
 import {
   Table,
@@ -157,6 +159,7 @@ function DeskSkeleton() {
 
 export default function Desk() {
   const nav = useNavigate();
+  const { coverFor } = useMedia();
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   const [closing, setClosing] = useState(false);
@@ -176,6 +179,7 @@ export default function Desk() {
   const [insights, setInsights] = useState({ genre: '—', title: '—', reader: '—' });
   const [overdue, setOverdue] = useState([]);
   const [popular, setPopular] = useState([]);
+  const toast = useToast();
   const [quickReturnBusy, setQuickReturnBusy] = useState(null);
 
   const [dataState, setDataState] = useState(null); // null | 'retrying' | 'failed'
@@ -270,9 +274,11 @@ export default function Desk() {
         }),
       });
       setQuickReturnBusy(null);
+      toast.success(`Checked in ${l.title || l.copyCode} successfully.`);
       fetchDashboardData();
-    } catch {
+    } catch (err) {
       setQuickReturnBusy(null);
+      toast.error(err.message === 'unreachable' ? 'Cannot reach the server at localhost:4000.' : err.message || 'Could not check in this copy.');
     }
   };
 
@@ -444,7 +450,7 @@ export default function Desk() {
                               <SpineCover
                                 title={l.title}
                                 genre={l.genre}
-                                src={l.coverUrl}
+                                src={coverFor(l)}
                                 size="sm"
                               />
                               <span className="truncate text-sm font-medium text-ink transition-colors group-hover:text-accent-ink">
@@ -516,7 +522,7 @@ export default function Desk() {
                           <SpineCover
                             title={l.title}
                             genre={l.genre}
-                            src={l.coverUrl}
+                            src={coverFor(l)}
                             size="sm"
                           />
                           <div className="min-w-0">
@@ -580,7 +586,7 @@ export default function Desk() {
                         <SpineCover
                           title={p.title}
                           genre={p.genre}
-                          src={p.coverUrl}
+                          src={coverFor(p)}
                           size="sm"
                         />
                         <div className="min-w-0 flex-1">
@@ -682,7 +688,7 @@ export default function Desk() {
                               <SpineCover
                                 title={l.title}
                                 genre={l.genre}
-                                src={l.coverUrl}
+                                src={coverFor(l)}
                                 size="sm"
                               />
                               <span className="truncate font-medium text-ink">
@@ -720,7 +726,7 @@ export default function Desk() {
                           <SpineCover
                             title={l.title}
                             genre={l.genre}
-                            src={l.coverUrl}
+                            src={coverFor(l)}
                             size="sm"
                           />
                           <div className="min-w-0 flex-1">

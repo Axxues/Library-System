@@ -1,0 +1,16 @@
+{
+  "name": "library-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sto. Tomas Library system - React client, Express API, MySQL, ALS recommender",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "start": "node server/index.js",
+    "db:bootstrap": "node server/scripts/bootstrap-cloud.js",
+    "test:server": "npm --prefix server test"
+  }
+}

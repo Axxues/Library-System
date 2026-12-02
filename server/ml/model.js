@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { recommend } = require('./recommender');
+const { sharesGenre } = require('./genres');
 
 // ML_MODEL_PATH lets an isolated test instance serve its own artifact.
 const MODEL_PATH = process.env.ML_MODEL_PATH
@@ -114,7 +115,8 @@ if (!Array.isArray(userVector) || !userVector.some((x) => x !== 0)) return fallb
       const d = Array.isArray(iv) ? dot(userVector, iv) : 0;
       const bookMeta = meta[idKey(b.id)] || {};
       const sameAuthor = scan.author !== undefined && (b.author ?? bookMeta.author) === scan.author;
-      const sameGenre = scan.genre !== undefined && (b.genre ?? bookMeta.genre) === scan.genre;
+      const bookGenre = b.genre ?? bookMeta.genre;
+      const sameGenre = scan.genre !== undefined && (bookGenre === scan.genre || sharesGenre(bookGenre, scan.genre));
       const rawPop = Number(pops[idKey(b.id)] ?? pops[b.id] ?? 0);
       const pop = Number.isFinite(rawPop) ? rawPop : 0;
       const score = d + (sameAuthor ? 0.5 : 0) + (sameGenre ? 0.25 : 0) + 0.05 * Math.min(pop, 5);

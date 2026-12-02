@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS Users (
   avatar LONGTEXT,
   totpSecret VARCHAR(100) CHARACTER SET utf8mb4,
   totpEnabled TINYINT(1) NOT NULL DEFAULT 0,
-  accent VARCHAR(7) CHARACTER SET utf8mb4
+  accent VARCHAR(7) CHARACTER SET utf8mb4,
+  active TINYINT(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS Patrons (
@@ -53,7 +54,14 @@ CREATE TABLE IF NOT EXISTS Books (
   author VARCHAR(100) CHARACTER SET utf8mb4 NOT NULL,
   genre VARCHAR(255) CHARACTER SET utf8mb4 NOT NULL,
   classification VARCHAR(50) CHARACTER SET utf8mb4,
-  cover LONGTEXT
+  cover LONGTEXT,
+  archivedAt DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Managed genre list. Books.genre holds a comma-separated list of these names.
+CREATE TABLE IF NOT EXISTS Genres (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(40) CHARACTER SET utf8mb4 NOT NULL UNIQUE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS BookCopies (
@@ -65,6 +73,7 @@ CREATE TABLE IF NOT EXISTS BookCopies (
   `condition` VARCHAR(10) CHARACTER SET utf8mb4 NOT NULL DEFAULT 'Good',
   CONSTRAINT CK_BookCopies_condition CHECK (`condition` IN ('Good','Worn','Damaged')),
   conditionNote VARCHAR(500) CHARACTER SET utf8mb4 NULL,
+  archivedAt DATETIME NULL,
   CONSTRAINT FK_BookCopies_book FOREIGN KEY (bookId) REFERENCES Books(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

@@ -5,12 +5,30 @@ const cors = require('cors');
 const compression = require('compression');
 
 const app = express();
+
+// Behind a hosting platform's reverse proxy every request arrives from the
+// proxy, so req.ip is the same for everybody. The login-failure throttle keys
+// on req.ip, which would turn 8 bad passwords from anyone into a lockout for
+// all staff. TRUST_PROXY names the hops to trust; unset keeps Express's own
+// socket address, which is already correct on a direct LAN connection.
+if (process.env.TRUST_PROXY) {
+  const raw = process.env.TRUST_PROXY.trim();
+  app.set('trust proxy', /^\d+$/.test(raw) ? Number(raw) : raw);
+}
+
+// CORS_ORIGIN is a comma-separated allowlist for a split deployment (client on
+// one host, API on another). Unset keeps the permissive LAN behaviour.
+const corsOrigin = String(process.env.CORS_ORIGIN || '').trim();
 app.use(compression()); // JS bundle and JSON are text; gzip typically cuts them by ~70%
-app.use(cors());
+app.use(cors(corsOrigin ? { origin: corsOrigin.split(',').map((s) => s.trim()).filter(Boolean) } : {}));
 app.use(express.json({ limit: '1mb' })); // covers send ~150KB base64 bodies
 
+// Mounted before the rest so a keep-warm ping never queues behind other work.
+app.use('/api/health', require('./routes/health.routes'));
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/catalog', require('./routes/catalog.routes'));
+app.use('/api/genres', require('./routes/genres.routes'));
+app.use('/api/users', require('./routes/users.routes'));
 app.use('/api/copies', require('./routes/copies.routes'));
 app.use('/api/patrons', require('./routes/patrons.routes'));
 app.use('/api/patrons', require('./routes/recommendations.routes'));

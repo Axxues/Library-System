@@ -572,3 +572,70 @@ select:required:valid:focus-visible,
 textarea:required:valid:focus-visible {
   border-color: hsl(var(--success));
 }
+
+/* =============================================
+   PRINT: a dialog holding a .print-area prints only that area
+   (e.g. the Book QR label), not the page behind it.
+   ============================================= */
+
+.print-sheet {
+  display: none;
+}
+
+@media print {
+  .print-area,
+  .print-area *,
+  .print-sheet,
+  .print-sheet * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* A PrintSheet replaces the whole app on paper. */
+  body:has(.print-sheet) {
+    background: #fff !important;
+  }
+
+  body:has(.print-sheet) > #root {
+    display: none !important;
+  }
+
+  .print-sheet {
+    display: block !important;
+    padding: 24px 0;
+  }
+
+  body:has([role='dialog'] .print-area) {
+    background: #fff !important;
+  }
+
+  body:has([role='dialog'] .print-area) > #root,
+  body:has([role='dialog'] .print-area) .overlay-backdrop {
+    display: none !important;
+  }
+
+  [role='dialog']:has(.print-area) {
+    animation: none !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .print-area {
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+
+  .print-area.custom-scrollbar {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .print-area > * {
+    break-inside: avoid;
+  }
+}

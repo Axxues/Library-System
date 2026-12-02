@@ -8,7 +8,6 @@ import {
   CameraOff,
   CheckCircle2,
   Layers,
-  Printer,
   QrCode,
   RotateCcw,
   Sparkles,
@@ -18,6 +17,7 @@ import {
 import { api } from '../api.js';
 import policy from '../../../shared/policy.json';
 import { cn } from '../lib/cn.js';
+import { Avatar } from '../components/ui/avatar.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
 import { Button } from '../components/ui/button.jsx';
@@ -460,7 +460,7 @@ export default function Scan() {
       </nav>
 
       {/* 2-column workbench */}
-      <div className="grid items-start gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+      <div className={cn('grid items-start gap-6', !out && 'lg:grid-cols-[1.2fr_0.8fr]')}>
         {/* Left: scanner & workflow console */}
         <Panel className="space-y-5">
           <PanelHeader
@@ -552,9 +552,11 @@ export default function Scan() {
                                 className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-accent-soft/60 outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
                               >
                                 <div className="flex min-w-0 items-center gap-2.5">
-                                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent-soft text-[11px] font-semibold text-accent-ink">
-                                    {patronInitials(p.name)}
-                                  </span>
+                                  <Avatar
+                                    src={p.avatarUrl}
+                                    label={patronInitials(p.name)}
+                                    className="size-7 rounded-md bg-accent-soft text-[11px] font-semibold text-accent-ink"
+                                  />
                                   <span className="truncate font-semibold text-ink">{p.name}</span>
                                 </div>
                                 <span className="shrink-0 font-sans text-ink-muted">{p.code}</span>
@@ -570,9 +572,11 @@ export default function Scan() {
                     (patron ? (
                       <div className="flex items-center justify-between gap-3 rounded-lg border border-success/25 bg-success/[0.08] p-3.5">
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-xs font-semibold text-accent-foreground">
-                            {patronInitials(patron.name)}
-                          </span>
+                          <Avatar
+                            src={patron.avatarUrl}
+                            label={patronInitials(patron.name)}
+                            className="size-10 rounded-lg bg-accent text-xs font-semibold text-accent-foreground"
+                          />
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-ink">{patron.name}</p>
                             <p className="font-sans text-xs text-ink-muted">
@@ -655,7 +659,7 @@ export default function Scan() {
                                 className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-accent-soft/60 outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
                               >
                                 <div className="flex min-w-0 items-center gap-2.5">
-                                  <SpineCover title={item.title} genre={item.genre} src={item.cover} size="sm" className="h-8 w-6 text-[9px]" />
+                                  <SpineCover title={item.title} genre={item.genre} src={item.coverUrl} size="sm" className="h-8 w-6 text-[9px]" />
                                   <div className="min-w-0">
                                     <p className="truncate font-semibold text-ink">{item.title}</p>
                                     <p className="font-sans text-[11px] text-ink-muted">{item.copyCode}</p>
@@ -748,9 +752,11 @@ export default function Scan() {
                       <Badge variant="neutral">{patron?.role || 'Member'}</Badge>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-xs font-semibold text-accent-ink">
-                        {patronInitials(patron?.name)}
-                      </span>
+                      <Avatar
+                        src={patron?.avatarUrl}
+                        label={patronInitials(patron?.name)}
+                        className="size-10 rounded-lg bg-accent-soft text-xs font-semibold text-accent-ink"
+                      />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-ink">{patron?.name || '—'}</p>
                         <p className="font-sans text-xs text-ink-muted">{resolvedPatronCode}</p>
@@ -767,7 +773,7 @@ export default function Scan() {
                         const b = bookFor(code);
                         return (
                           <div key={code} className="flex items-center gap-3 py-2.5 first:pt-1 last:pb-1">
-                            <SpineCover title={b?.title} genre={b?.genre} src={b?.cover} size="sm" />
+                            <SpineCover title={b?.title} genre={b?.genre} src={b?.coverUrl} size="sm" />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-semibold text-ink">{b?.title || '—'}</p>
                               <p className="truncate text-xs text-ink-muted">
@@ -870,7 +876,7 @@ export default function Scan() {
                   return (
                     <div key={it.copyCode} className="flex items-center justify-between gap-3 py-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <SpineCover title={b?.title} genre={b?.genre} src={b?.cover} size="sm" />
+                        <SpineCover title={b?.title} genre={b?.genre} src={b?.coverUrl} size="sm" />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-ink">{b?.title || it.copyCode}</p>
                           <p className="font-sans text-xs tabular-nums text-ink-muted">
@@ -902,7 +908,7 @@ export default function Scan() {
                         key={r.id}
                         className="flex items-center gap-2.5 rounded-lg border border-line bg-surface-subtle/50 p-2.5 text-xs"
                       >
-                        <SpineCover title={r.title} genre={r.genre} src={r.cover || dir.catalog.find((c) => c.id === r.id)?.cover} size="sm" />
+                        <SpineCover title={r.title} genre={r.genre} src={r.coverUrl || dir.catalog.find((c) => c.id === r.id)?.coverUrl} size="sm" />
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-ink">{r.title}</p>
                           {(r.author || r.genre) && (
@@ -918,10 +924,6 @@ export default function Scan() {
               )}
 
               <div className="flex flex-col gap-2.5 border-t border-line pt-4 sm:flex-row">
-                <Button variant="outline" onClick={() => window.print()} className="flex-1">
-                  <Printer className="size-4" aria-hidden="true" />
-                  Print receipt
-                </Button>
                 <Button onClick={restart} className="flex-1">
                   <QrCode className="size-4" aria-hidden="true" />
                   Scan next item
@@ -931,7 +933,8 @@ export default function Scan() {
           )}
         </Panel>
 
-        {/* Right: persistent Transaction Summary & Context Rail */}
+        {/* Right: Transaction Summary & Context Rail (hidden once the receipt is shown) */}
+        {!out && (
         <div className="min-w-0 space-y-6">
           <Panel className="space-y-4">
             <PanelHeader
@@ -976,9 +979,11 @@ export default function Scan() {
               {patron ? (
                 <>
                   <div className="flex items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-xs font-semibold text-accent-foreground">
-                      {patronInitials(patron.name)}
-                    </span>
+                    <Avatar
+                      src={patron.avatarUrl}
+                      label={patronInitials(patron.name)}
+                      className="size-10 rounded-lg bg-accent text-xs font-semibold text-accent-foreground"
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-ink">{patron.name}</p>
                       <p className="font-sans text-xs text-ink-muted">
@@ -1044,7 +1049,7 @@ export default function Scan() {
                     const b = bookFor(code);
                     return (
                       <li key={code} className="flex items-center gap-3">
-                        <SpineCover title={b?.title} genre={b?.genre} src={b?.cover} size="sm" />
+                        <SpineCover title={b?.title} genre={b?.genre} src={b?.coverUrl} size="sm" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-semibold text-ink">{b?.title || code}</p>
                           <p className="truncate font-sans text-[11px] text-ink-muted">
@@ -1081,6 +1086,7 @@ export default function Scan() {
             </div>
           </Panel>
         </div>
+        )}
       </div>
 
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} className="max-w-md">

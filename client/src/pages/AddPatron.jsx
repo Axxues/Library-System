@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
-  Library,
   Printer,
   QrCode,
   ShieldCheck,
@@ -15,10 +14,15 @@ import policy from '../../../shared/policy.json';
 import { BrandLogo } from '../components/brand-logo.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
+import { ConfirmDialog } from '../components/ui/confirm-dialog.jsx';
 import { Field } from '../components/ui/field.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { PageHeader } from '../components/ui/page-header.jsx';
+import { PrintSheet } from '../components/ui/print-sheet.jsx';
+import { PhotoCropper } from '../components/photo-cropper.jsx';
+import { imageFileError } from '../lib/upload.js';
 import { Panel, PanelHeader } from '../components/ui/panel.jsx';
+import { useToast } from '../components/ui/toast.jsx';
 
 const EMPTY = {
   firstName: '',
@@ -35,23 +39,6 @@ const EMPTY = {
   avatar: null,
 };
 
-function downscale(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      const s = 128 / Math.max(img.width, img.height);
-      c.width = Math.round(img.width * s);
-      c.height = Math.round(img.height * s);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL('image/jpeg', 0.8));
-    };
-    img.onerror = reject;
-    img.src = URL.createObjectURL(file);
-  });
-}
-
 function initials(name) {
   const parts = String(name || 'P').trim().split(/\s+/).filter(Boolean);
   return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] || 'P')[0]).toUpperCase();
@@ -59,36 +46,51 @@ function initials(name) {
 
 export default function AddPatron() {
   const navigate = useNavigate();
+  const toast = useToast();
   const [f, setF] = useState(EMPTY);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cropFile, setCropFile] = useState(null);
 
   const set = (k) => (e) => setF((prev) => ({ ...prev, [k]: e.target.value }));
 
-  const pick = async (e) => {
+  const pick = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    try {
-      const dataUrl = await downscale(file);
-      if (dataUrl.length > 50000) {
-        setError('Picture still too large after shrink.');
-        return;
-      }
-      setError('');
-      setF((prev) => ({ ...prev, avatar: dataUrl }));
-    } catch {
-      setError('Could not read that image.');
+    const problem = imageFileError(file);
+    if (problem) {
+      setError(problem);
+      return;
     }
+    setError('');
+    setCropFile(file);
   };
 
-  const handleSubmit = async (e) => {
+  const applyCrop = (dataUrl) => {
+    setCropFile(null);
+    if (dataUrl.length > 50000) {
+      setError('Picture still too large after shrink.');
+      return;
+    }
+    setError('');
+    setF((prev) => ({ ...prev, avatar: dataUrl }));
+  };
+
+  // Submitting only validates; the registration happens once the confirmation modal is accepted.
+  const handleSubmit = (e) => {
     e.preventDefault();
     setError('');
     if (!f.firstName.trim() || !f.lastName.trim()) {
       setError('First and last name are required.');
       return;
     }
+    setConfirmOpen(true);
+  };
+
+  const register = async () => {
     setSubmitting(true);
     try {
       const body = {};
@@ -99,6 +101,7 @@ export default function AddPatron() {
         body: JSON.stringify(body),
       });
       setResult(data);
+      toast.success(`${data.name} registered successfully.`);
     } catch (err) {
       setError(
         err.message === 'unreachable'
@@ -107,6 +110,7 @@ export default function AddPatron() {
       );
     } finally {
       setSubmitting(false);
+      setConfirmOpen(false);
     }
   };
 
@@ -118,8 +122,68 @@ export default function AddPatron() {
 
   // Post-registration QR pass confirmation screen
   if (result) {
+    const passCard = (
+      <div className="mx-auto max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-elevated print:shadow-none">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <BrandLogo className="size-9" />
+            <div>
+              <p className="font-display text-sm font-bold tracking-tight text-slate-900">
+                Sto. Tomas Municipal Library
+              </p>
+              <p className="text-[11px] font-medium text-slate-600">Municipal Library Member Card</p>
+            </div>
+          </div>
+          <span className="rounded-md border border-slate-300 bg-white px-2.5 py-0.5 font-sans text-xs font-bold text-slate-900">
+            {result.code}
+          </span>
+        </div>
+
+        <div className="space-y-5 p-6 text-center">
+          <div className="flex flex-col items-center gap-3">
+            {result.avatar ? (
+              <img
+                src={result.avatar}
+                alt={`${result.name} photo`}
+                className="size-20 rounded-xl border border-slate-200 object-cover"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex size-20 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 font-display text-2xl font-semibold text-blue-800"
+              >
+                {initials(result.name)}
+              </span>
+            )}
+            <div>
+              <h2 className="font-display text-lg font-bold text-slate-900">{result.name}</h2>
+              <p className="mt-0.5 font-sans text-xs font-semibold text-slate-600">{result.code}</p>
+              <span className="mt-2 inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-800">
+                Circulation borrower
+              </span>
+            </div>
+          </div>
+
+          <div className="inline-flex flex-col items-center rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
+            <img
+              src={`${API_BASE}/api/qr/${result.code}`}
+              alt={`Library card QR for ${result.name}`}
+              className="size-44 object-contain"
+            />
+            <p className="mt-2 font-sans text-xs font-bold text-slate-800">{result.code}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-center gap-1.5 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-600">
+          <QrCode className="size-3.5 text-blue-700" aria-hidden="true" />
+          <span>Present this pass at the circulation desk</span>
+        </div>
+      </div>
+    );
+
     return (
       <div className="space-y-6 text-ink">
+        <PrintSheet>{passCard}</PrintSheet>
         <PageHeader
           context="Registration successful"
           title={`${result.name} is registered`}
@@ -148,63 +212,7 @@ export default function AddPatron() {
           }
         />
 
-        {/* Printable Municipal Library Member Card — QR is rendered by the server */}
-        <div className="mx-auto max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-elevated">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
-            <div className="flex items-center gap-2.5">
-              <BrandLogo className="size-9" />
-              <div>
-                <p className="font-display text-sm font-bold tracking-tight text-slate-900">
-                  Sto. Tomas Municipal Library
-                </p>
-                <p className="text-[11px] font-medium text-slate-600">Municipal Library Member Card</p>
-              </div>
-            </div>
-            <span className="rounded-md border border-slate-300 bg-white px-2.5 py-0.5 font-sans text-xs font-bold text-slate-900">
-              {result.code}
-            </span>
-          </div>
-
-          <div className="space-y-5 p-6 text-center">
-            <div className="flex flex-col items-center gap-3">
-              {result.avatar ? (
-                <img
-                  src={result.avatar}
-                  alt={`${result.name} photo`}
-                  className="size-20 rounded-xl border border-slate-200 object-cover"
-                />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="flex size-20 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 font-display text-2xl font-semibold text-blue-800"
-                >
-                  {initials(result.name)}
-                </span>
-              )}
-              <div>
-                <h2 className="font-display text-lg font-bold text-slate-900">{result.name}</h2>
-                <p className="mt-0.5 font-sans text-xs font-semibold text-slate-600">{result.code}</p>
-                <span className="mt-2 inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-800">
-                  Circulation borrower
-                </span>
-              </div>
-            </div>
-
-            <div className="inline-flex flex-col items-center rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-              <img
-                src={`${API_BASE}/api/qr/${result.code}`}
-                alt={`Library card QR for ${result.name}`}
-                className="size-44 object-contain"
-              />
-              <p className="mt-2 font-sans text-xs font-bold text-slate-800">{result.code}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center gap-1.5 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-600">
-            <QrCode className="size-3.5 text-blue-700" aria-hidden="true" />
-            <span>Present this pass at the circulation desk</span>
-          </div>
-        </div>
+        {passCard}
       </div>
     );
   }
@@ -213,19 +221,13 @@ export default function AddPatron() {
     .map((x) => x.trim())
     .filter(Boolean)
     .join(' ');
-  const previewAddress = [f.addrStreet, f.addrBarangay, f.addrCity, f.addrProvince, f.addrPostal]
-    .map((x) => x.trim())
-    .filter(Boolean)
-    .join(', ');
 
   return (
     <div className="space-y-6 text-ink">
       <PageHeader
         backTo="/patrons"
         backLabel="Back to library members"
-        context="Borrower membership intake"
-        title="Register a borrower"
-        description="Record the member's details and issue a Sto. Tomas library pass with a server-generated QR code."
+        title="Register patron"
       />
 
       <form onSubmit={handleSubmit} className="grid items-start gap-6 lg:grid-cols-[1.55fr_1fr]">
@@ -343,14 +345,12 @@ export default function AddPatron() {
               </Field>
             </div>
           </div>
+        </Panel>
 
-          {/* Section 4: Photo upload */}
-          <div className="border-t border-line pt-5">
-            <Field
-              label="Photo (optional)"
-              htmlFor="patron-photo"
-              hint="JPG or PNG auto-compressed to fit the printed library pass."
-            >
+        {/* Right: photo upload & submit controls */}
+        <div className="space-y-6">
+          <Panel className="space-y-4">
+            <Field label="Photo (optional)" htmlFor="patron-photo">
               <div className="flex flex-wrap items-center gap-4">
                 <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-subtle">
                   {f.avatar ? (
@@ -381,68 +381,13 @@ export default function AddPatron() {
                   </Button>
                 )}
               </div>
+              <PhotoCropper
+                file={cropFile}
+                onCancel={() => setCropFile(null)}
+                onConfirm={applyCrop}
+                title="Crop patron photo"
+              />
             </Field>
-          </div>
-        </Panel>
-
-        {/* Right: live Library Card preview & submit controls */}
-        <div className="space-y-6">
-          <Panel className="space-y-4">
-            <PanelHeader
-              title="Live library card preview"
-              subtitle="Preview of the issued Sto. Tomas patron pass."
-            />
-
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-card">
-              <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <BrandLogo className="size-8" />
-                  <div>
-                    <p className="font-display text-xs font-bold tracking-tight text-slate-900">
-                      Sto. Tomas Municipal Library
-                    </p>
-                    <p className="text-[10px] font-medium text-slate-600">Official member card</p>
-                  </div>
-                </div>
-                <span className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-sans text-[11px] font-bold text-slate-700">
-                  P-XXXX
-                </span>
-              </div>
-
-              <div className="flex items-start gap-3.5 p-4">
-                {f.avatar ? (
-                  <img
-                    src={f.avatar}
-                    alt="Preview member avatar"
-                    className="size-14 shrink-0 rounded-lg border border-slate-200 object-cover"
-                  />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 font-display text-base font-semibold text-blue-800"
-                  >
-                    {previewName ? initials(previewName) : 'ST'}
-                  </span>
-                )}
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="truncate font-display text-sm font-bold text-slate-900">
-                    {previewName || 'Member full name'}
-                  </p>
-                  <p className="text-xs font-semibold text-blue-800">Circulation borrower</p>
-                  <p className="truncate text-xs text-slate-600">
-                    {f.contact.trim() || f.email.trim() || 'Contact number or email'}
-                  </p>
-                  {previewAddress && (
-                    <p className="line-clamp-2 text-[11px] text-slate-500">{previewAddress}</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-2 text-[11px] text-slate-600">
-                <span>Authorized civic pass</span>
-                <span className="font-sans">QR minted on save</span>
-              </div>
-            </div>
           </Panel>
 
           <Panel className="space-y-4">
@@ -460,12 +405,7 @@ export default function AddPatron() {
               </div>
             )}
 
-            <div className="flex items-start gap-2 text-xs text-ink-muted">
-              <Library className="mt-0.5 size-3.5 shrink-0 text-accent-ink" aria-hidden="true" />
-              <span>Membership is free for registered Sto. Tomas residents and students.</span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
               <Button type="button" variant="outline" onClick={() => navigate('/patrons')}>
                 Cancel
               </Button>
@@ -477,6 +417,23 @@ export default function AddPatron() {
           </Panel>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Register this patron?"
+        description={
+          <>
+            <span className="font-semibold text-ink">
+              {[f.firstName, f.middleName, f.lastName].map((x) => x.trim()).filter(Boolean).join(' ')}
+            </span>{' '}
+            will be added to the library members and issued a QR pass.
+          </>
+        }
+        confirmLabel="Register patron"
+        busy={submitting}
+        onConfirm={register}
+        onClose={() => setConfirmOpen(false)}
+      />
     </div>
   );
 }

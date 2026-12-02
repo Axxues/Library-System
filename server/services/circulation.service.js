@@ -18,7 +18,7 @@ async function circulate({ patronCode, copyCode, action }) {
       // Lock the copy row before reading its status. A plain SELECT under
       // REPEATABLE READ let two checkouts both observe 'Available' and commit.
       const [cpRows] = await tx.conn.query(
-        'SELECT id, copyCode, status, `condition`, bookId FROM BookCopies WHERE copyCode=? FOR UPDATE',
+        'SELECT id, copyCode, status, `condition`, bookId, archivedAt FROM BookCopies WHERE copyCode=? FOR UPDATE',
         [copyCode]
       );
       const cp = cpRows[0];
@@ -26,6 +26,9 @@ async function circulate({ patronCode, copyCode, action }) {
 
       let loan;
       if (action === 'checkout') {
+        const [bk] = await tx.conn.query('SELECT archivedAt FROM Books WHERE id=?', [cp.bookId]);
+        if (bk[0] && bk[0].archivedAt) throw new Error('this book has been archived');
+        if (cp.archivedAt) throw new Error('this copy has been archived');
         // Mirror the client's BORROW_LIMIT (Patrons.jsx). Lock the patron row so
         // concurrent checkouts of different copies cannot all read the same
         // pre-increment count and collectively exceed the limit.

@@ -20,6 +20,8 @@ import { Badge } from '../components/ui/badge.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { EmptyState } from '../components/ui/empty-state.jsx';
+import { GenreBadges } from '../components/ui/genre-badges.jsx';
+import { hasGenre, uniqueGenres } from '../lib/genres.js';
 import { Input } from '../components/ui/input.jsx';
 import { Panel } from '../components/ui/panel.jsx';
 import { Skeleton, SkeletonCover } from '../components/ui/skeleton.jsx';
@@ -209,7 +211,7 @@ export default function Lookup() {
           author: item.author || 'Unknown Author',
           genre: item.genre || 'General',
           classification: item.classification || 'GEN',
-          cover: item.cover || null,
+          cover: item.coverUrl || null,
           copies: [],
         });
       }
@@ -227,7 +229,7 @@ export default function Lookup() {
   );
 
   const genres = useMemo(
-    () => Array.from(new Set(catalogRows.map((r) => r.genre).filter(Boolean))).sort(),
+    () => uniqueGenres(catalogRows.map((r) => r.genre)),
     [catalogRows]
   );
 
@@ -239,7 +241,7 @@ export default function Lookup() {
           `${book.title} ${book.author} ${book.genre} ${book.classification}`
             .toLowerCase()
             .includes(catalogQuery.toLowerCase().trim());
-        const matchGenre = !selectedGenre || book.genre === selectedGenre;
+        const matchGenre = !selectedGenre || hasGenre(book.genre, selectedGenre);
         const available = book.copies.filter(
           (c) => (c.status || '').toLowerCase() === 'available'
         ).length;
@@ -399,7 +401,7 @@ export default function Lookup() {
                 <Input
                   aria-label="Search the catalog"
                   className="h-11 pl-10 pr-10 text-sm"
-                  placeholder="Search by title, author, genre, or call number…"
+                  placeholder="Search by title, author, genre, or shelf location…"
                   value={catalogQuery}
                   onChange={(e) => setCatalogQuery(e.target.value)}
                 />
@@ -593,7 +595,16 @@ export default function Lookup() {
                           className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <SpineCover title={l.title} size="sm" />
+                            <SpineCover
+                              title={l.title}
+                              genre={l.genre}
+                              src={
+                                groupedTitles.find(
+                                  (g) => g.title.trim().toLowerCase() === String(l.title || '').trim().toLowerCase()
+                                )?.cover || null
+                              }
+                              size="sm"
+                            />
                             <div className="min-w-0">
                               <p className="truncate text-xs font-semibold text-ink">{l.title}</p>
                               <p className="text-[11px] tabular-nums text-ink-muted">
@@ -665,12 +676,7 @@ export default function Lookup() {
                     <div>
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                          <Badge
-                            variant="neutral"
-                            className="max-w-full whitespace-normal break-words text-left"
-                          >
-                            {book.genre}
-                          </Badge>
+                          <GenreBadges genre={book.genre} badgeClassName="max-w-full whitespace-normal break-words text-left" />
                           {isRecommended && (
                             <Badge variant="info">
                               <Sparkles className="size-3" aria-hidden="true" />
@@ -678,7 +684,7 @@ export default function Lookup() {
                             </Badge>
                           )}
                         </div>
-                        <Badge variant={available > 0 ? 'success' : 'warning'} statusDot>
+                        <Badge variant={available > 0 ? 'success' : 'warning'}>
                           <span className="tabular-nums">
                             {available > 0 ? `${available}/${total} on shelf` : 'All on loan'}
                           </span>
@@ -777,7 +783,7 @@ export default function Lookup() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant="neutral">{book.genre}</Badge>
+                          <GenreBadges genre={book.genre} />
                         </TableCell>
                         <TableCell>
                           <span className="font-sans text-xs font-medium text-ink-muted">
@@ -785,7 +791,7 @@ export default function Lookup() {
                           </span>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={available > 0 ? 'success' : 'warning'} statusDot>
+                          <Badge variant={available > 0 ? 'success' : 'warning'}>
                             <span className="tabular-nums">
                               {available > 0
                                 ? `${available} of ${total} on shelf`

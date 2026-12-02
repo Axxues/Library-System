@@ -1,4 +1,5 @@
 import { cn } from './lib/cn.js';
+import { mediaUrl } from './lib/media-url.js';
 
 // Deterministic gradient cover from any title. ponytail: CSS initials, no image assets.
 const hues = [262, 22, 210, 150, 0, 190, 320, 100];
@@ -30,7 +31,7 @@ export function Cover({ title, size = 'md', src, className }) {
   if (src) {
     return (
       <img
-        src={src}
+        src={mediaUrl(src)}
         alt=""
         className={cn(
           'inline-block shrink-0 border border-line bg-surface-subtle object-cover shadow-xs',

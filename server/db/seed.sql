@@ -10,5 +10,6 @@ INSERT INTO Patrons (code, name, contact) VALUES ('P-0001','Ana Santos','ana@exa
 -- Explicit ids keep the copy foreign keys stable and make re-runs no-ops.
 INSERT INTO Books (id, title, author, genre, classification) VALUES (1,'Noli Me Tangere','Jose Rizal','Fiction','PH-FIC'),(2,'El Filibusterismo','Jose Rizal','Fiction','PH-FIC'),(3,'Clean Code','Robert Martin','Technology','QA76'),(4,'The Hobbit','J.R.R. Tolkien','Fantasy','FAN'),(5,'Dune','Frank Herbert','Sci-Fi','SF')
   ON DUPLICATE KEY UPDATE id=id;
+INSERT IGNORE INTO Genres (name) VALUES ('Fiction'),('Fantasy'),('Sci-Fi'),('Technology'),('Computer Science'),('Science & Technology'),('History'),('Philosophy'),('Literature'),('Biography'),('General');
 INSERT INTO BookCopies (copyCode, bookId) VALUES ('B-COPY-001',1),('B-COPY-002',2),('B-COPY-003',3),('B-COPY-004',4),('B-COPY-005',5),('B-COPY-006',1)
   ON DUPLICATE KEY UPDATE copyCode=copyCode;

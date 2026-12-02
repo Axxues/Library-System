@@ -23,4 +23,26 @@ router.patch('/:code/condition', auth, requireRole('admin'), async (req, res) =>
   res.json({ copyCode: req.params.code, condition, note: cleanNote });
 });
 
+// "Deleting" a copy archives it: it leaves the catalog and can no longer be borrowed, but its loan history stays.
+router.post('/:code/archive', auth, requireRole('admin'), async (req, res) => {
+  const pool = await getPool();
+  const [r] = await pool.query(
+    "UPDATE BookCopies SET archivedAt=NOW() WHERE copyCode=? AND archivedAt IS NULL AND status='Available' AND NOT EXISTS (SELECT 1 FROM Loans l WHERE l.copyId=BookCopies.id AND l.returnAt IS NULL)",
+    [req.params.code]
+  );
+  if (r.affectedRows === 0) {
+    const [rows] = await pool.query('SELECT status, archivedAt FROM BookCopies WHERE copyCode=?', [req.params.code]);
+    if (!rows[0] || rows[0].archivedAt) return res.status(404).json({ error: 'unknown copy code' });
+    return res.status(409).json({ error: 'This copy is on loan. Check it in before archiving.' });
+  }
+  res.json({ copyCode: req.params.code, archived: true });
+});
+
+router.post('/:code/unarchive', auth, requireRole('admin'), async (req, res) => {
+  const pool = await getPool();
+  const [r] = await pool.query('UPDATE BookCopies SET archivedAt=NULL WHERE copyCode=? AND archivedAt IS NOT NULL', [req.params.code]);
+  if (r.affectedRows === 0) return res.status(404).json({ error: 'unknown or not archived' });
+  res.json({ copyCode: req.params.code, archived: false });
+});
+
 module.exports = router;

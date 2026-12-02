@@ -2,14 +2,35 @@
 // Background retraining: checks whether enough new loans have accumulated,
 // then exports the training data and runs the offline Python trainer as a
 // child process. The request path only schedules this; it never waits on it.
+const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { MODEL_PATH, loadModel } = require('./model');
 
 const SERVER_ROOT = path.resolve(__dirname, '..');
 const TRAIN_SCRIPT = path.resolve(SERVER_ROOT, '..', 'ml', 'train.py');
 const TRAINING_DATA = path.resolve(SERVER_ROOT, '..', 'ml', 'data', 'training.json');
 const TRAIN_TIMEOUT_MS = 10 * 60 * 1000;
+
+// A hosting platform's free tier has no Python and an ephemeral disk, so the
+// in-process trainer cannot work there. Probe once at boot and stay quiet
+// instead of failing every six hours for the life of the service. Cloud
+// deployments train through the GitHub Actions workflow instead.
+function trainerAvailability(env = process.env) {
+  if (env.ML_AUTO_TRAIN === '0') return { available: false, reason: 'disabled' };
+  if (!fs.existsSync(TRAIN_SCRIPT)) return { available: false, reason: 'trainer-missing' };
+  const exe = env.ML_PYTHON || 'python';
+  // Cheap check only: importing numpy/implicit costs seconds and this runs on
+  // the cold-start path. A missing dependency is caught on the first attempt.
+  const probe = spawnSync(exe, ['--version'], { stdio: 'ignore', timeout: 15000, windowsHide: true });
+  if (probe.error) {
+    return { available: false, reason: 'python-missing', detail: probe.error.code || probe.error.message };
+  }
+  return { available: true, reason: 'ready', python: exe };
+}
+
+// Spawn errors that will not fix themselves by retrying.
+const PERMANENT_SPAWN_ERRORS = new Set(['ENOENT', 'EACCES', 'EPERM']);
 
 const DEFAULTS = Object.freeze({
   minTotalLoans: 20,
@@ -129,9 +150,13 @@ function createTrainingController({
   let inFlight = null;
   let lastAttemptAt = null;
   let lastResult = null;
+  // Set when the interpreter is missing and retrying cannot help. Without it
+  // a host with no Python logs the same failure every six hours forever.
+  let fatal = null;
 
   async function maybeRetrain({ reason = 'scheduled' } = {}) {
     if (!enabled) return { started: false, reason: 'disabled' };
+    if (fatal) return { started: false, reason: 'trainer-unavailable', detail: fatal };
     if (inFlight) return { started: false, reason: 'running' };
 
     inFlight = (async () => {
@@ -150,6 +175,10 @@ function createTrainingController({
         log.log('[ml] training finished; the new artifact is served on the next request');
         return { started: true, ok: true, reason: decision.reason };
       } catch (e) {
+        if (PERMANENT_SPAWN_ERRORS.has(e.code)) {
+          fatal = e.code;
+          log.warn(`[ml] background retraining disabled: cannot start the trainer (${e.code}). Train through the CI workflow instead.`);
+        }
         lastResult = { ok: false, at: now(), error: e.message };
         log.error('[ml] training failed:', e.message);
         return { started: false, ok: false, reason: 'error', error: e.message };
@@ -164,7 +193,7 @@ function createTrainingController({
   }
 
   function status() {
-    return { running: inFlight !== null, lastAttemptAt, lastResult };
+    return { running: inFlight !== null, lastAttemptAt, lastResult, disabled: fatal !== null, fatal };
   }
 
   return { maybeRetrain, status };
@@ -177,4 +206,5 @@ module.exports = {
   createTrainingController,
   evaluateTraining,
   evaluateTrainingDefaults: DEFAULTS,
+  trainerAvailability,
 };

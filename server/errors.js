@@ -8,6 +8,8 @@ const PUBLIC_ERRORS = new Set([
   'unknown patron',
   'borrowing limit reached',
   'copy code collision',
+  'this book has been archived',
+  'this copy has been archived',
 ]);
 
 function publicError(e) {

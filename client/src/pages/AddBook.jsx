@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   BookOpen,
@@ -10,62 +10,128 @@ import {
   QrCode,
 } from 'lucide-react';
 import { api, API_BASE } from '../api.js';
-import { fileToCoverDataUrl } from '../cover.jsx';
+import { PhotoCropper } from '../components/photo-cropper.jsx';
+import { imageFileError } from '../lib/upload.js';
 import { cn } from '../lib/cn.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
 import { Button } from '../components/ui/button.jsx';
+import { ConfirmDialog } from '../components/ui/confirm-dialog.jsx';
 import { Field } from '../components/ui/field.jsx';
+import { GenreBadges } from '../components/ui/genre-badges.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { PageHeader } from '../components/ui/page-header.jsx';
 import { Panel, PanelHeader } from '../components/ui/panel.jsx';
+import { useToast } from '../components/ui/toast.jsx';
 
-const SUGGESTED_GENRES = [
-  'Fiction',
-  'Computer Science',
-  'Science & Technology',
-  'History',
-  'Philosophy',
-  'Literature',
-  'Biography',
-  'General',
-];
+const DRAFT_KEY = 'addbook_draft';
+
+function readDraft() {
+  try {
+    return JSON.parse(sessionStorage.getItem(DRAFT_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
 
 export default function AddBook() {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    title: '',
-    author: '',
-    genre: '',
-    classification: '',
-    copies: 1,
-  });
+  const toast = useToast();
+  const location = useLocation();
+  const { id: editId } = useParams();
+  const editing = !!editId;
+  const [bookLoading, setBookLoading] = useState(editing);
+  const [bookMissing, setBookMissing] = useState(false);
+  // The draft is only restored when returning from the Add genre page.
+  const [draft] = useState(() => (location.state?.restoreDraft ? readDraft() : null));
+  const [genreList, setGenreList] = useState([]);
+  const [genresLoading, setGenresLoading] = useState(true);
+  const [formData, setFormData] = useState(
+    draft?.formData || {
+      title: '',
+      author: '',
+      genre: [],
+      classification: '',
+      copies: 1,
+    }
+  );
+
+  useEffect(() => {
+    sessionStorage.removeItem(DRAFT_KEY);
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    api('/api/genres')
+      .then((d) => {
+        if (live && Array.isArray(d)) setGenreList(d.map((g) => g.name));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (live) setGenresLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const toggleGenre = (g) =>
+    setFormData((prev) => ({
+      ...prev,
+      genre: prev.genre.includes(g) ? prev.genre.filter((x) => x !== g) : [...prev.genre, g],
+    }));
   const [submitting, setSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
-  const [cover, setCover] = useState(null);
-  const [coverBusy, setCoverBusy] = useState(false);
+  const [cover, setCover] = useState(draft?.cover ?? null);
+  const [coverCropFile, setCoverCropFile] = useState(null);
 
-  const onCoverFile = async (f) => {
+  useEffect(() => {
+    if (!editing) return undefined;
+    let live = true;
+    api(`/api/catalog/${encodeURIComponent(editId)}`)
+      .then((b) => {
+        if (!live) return;
+        if (!b || !b.id) {
+          setBookMissing(true);
+          return;
+        }
+        setFormData({
+          title: b.title || '',
+          author: b.author || '',
+          genre: String(b.genre || '').split(',').map((g) => g.trim()).filter(Boolean),
+          classification: b.classification || '',
+          copies: 1,
+        });
+        setCover(b.cover || null);
+      })
+      .catch(() => live && setBookMissing(true))
+      .finally(() => live && setBookLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [editing, editId]);
+
+  const onCoverFile = (f) => {
     if (!f) return;
-    if (!String(f.type || '').startsWith('image/')) {
-      setError('Cover must be an image file.');
+    const problem = imageFileError(f);
+    if (problem) {
+      setError(problem);
       return;
     }
-    setCoverBusy(true);
-    try {
-      const url = await fileToCoverDataUrl(f);
-      if (url.length > 200000) {
-        setError('Cover image too large even after compression.');
-      } else {
-        setCover(url);
-        setError('');
-      }
-    } catch {
-      setError('Could not read that image file.');
-    } finally {
-      setCoverBusy(false);
+    setError('');
+    setCoverCropFile(f);
+  };
+
+  const applyCoverCrop = (url) => {
+    setCoverCropFile(null);
+    if (url.length > 200000) {
+      setError('Cover image too large even after compression.');
+      return;
     }
+    setCover(url);
+    setError('');
   };
 
   const updateField = (key, val) => {
@@ -80,36 +146,59 @@ export default function AddBook() {
     });
   };
 
-  const handleSubmit = async (e) => {
+  // Submitting only validates; the request is sent once the confirmation modal is accepted.
+  const handleSubmit = (e) => {
     e.preventDefault();
     setError('');
     const copiesNum = Number(formData.copies);
 
-    if (!formData.title.trim() || !formData.author.trim() || !formData.genre.trim()) {
-      setError('Title, author, and genre/category are required.');
+    if (!formData.title.trim() || !formData.author.trim() || formData.genre.length === 0) {
+      setError('Title, author, and at least one genre are required.');
       return;
     }
 
-    if (!Number.isInteger(copiesNum) || copiesNum < 1 || copiesNum > 50) {
+    if (!editing && (!Number.isInteger(copiesNum) || copiesNum < 1 || copiesNum > 50)) {
       setError('Physical copies must be a whole number between 1 and 50.');
       return;
     }
 
+    setConfirmOpen(true);
+  };
+
+  const submit = async () => {
+    const copiesNum = Number(formData.copies);
     setSubmitting(true);
     try {
+      if (editing) {
+        await api(`/api/catalog/${encodeURIComponent(editId)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: formData.title.trim(),
+            author: formData.author.trim(),
+            genre: formData.genre,
+            classification: formData.classification.trim() || null,
+            cover: cover || null,
+          }),
+        });
+        toast.success('Book updated successfully.');
+        navigate(`/catalog/book/${encodeURIComponent(editId)}`);
+        return;
+      }
       const data = await api('/api/catalog', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: formData.title.trim(),
           author: formData.author.trim(),
-          genre: formData.genre.trim(),
+          genre: formData.genre,
           classification: formData.classification.trim() || undefined,
           copies: copiesNum,
           cover: cover || undefined,
         }),
       });
       setResult(data);
+      toast.success(`“${data.book.title}” added successfully.`);
     } catch (err) {
       setError(
         err.message === 'unreachable'
@@ -118,11 +207,12 @@ export default function AddBook() {
       );
     } finally {
       setSubmitting(false);
+      setConfirmOpen(false);
     }
   };
 
   const resetForm = () => {
-    setFormData({ title: '', author: '', genre: '', classification: '', copies: 1 });
+    setFormData({ title: '', author: '', genre: [], classification: '', copies: 1 });
     setError('');
     setResult(null);
     setCover(null);
@@ -187,9 +277,7 @@ export default function AddBook() {
                     <p className="truncate font-display text-xs font-medium text-ink-muted">
                       {result.book.title}
                     </p>
-                    <Badge variant="neutral" className="text-[11px]">
-                      {result.book.genre}
-                    </Badge>
+                    <GenreBadges genre={result.book.genre} badgeClassName="text-[11px]" />
                   </div>
                 </div>
                 <div className="flex items-center justify-between border-t border-line pt-2 font-sans text-[11px] text-ink-muted">
@@ -206,14 +294,25 @@ export default function AddBook() {
 
   const copyCount = Number(formData.copies) || 1;
 
+  if (editing && (bookLoading || bookMissing)) {
+    return (
+      <div className="space-y-6 text-ink">
+        <PageHeader backTo="/catalog" backLabel="Back to library catalog" title="Edit book" />
+        <Panel padding="sm">
+          <p className="py-6 text-center text-sm text-ink-muted">
+            {bookLoading ? 'Loading book…' : 'Book not found. It may have been removed.'}
+          </p>
+        </Panel>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 text-ink">
       <PageHeader
-        backTo="/catalog"
-        backLabel="Back to library catalog"
-        context="Accession & catalog intake"
-        title="Add new book"
-        description="Register bibliographic details and automatically issue a QR spine label for every physical copy."
+        backTo={editing ? `/catalog/book/${editId}` : '/catalog'}
+        backLabel={editing ? 'Back to book' : 'Back to library catalog'}
+        title={editing ? 'Edit book' : 'Add new book'}
       />
 
       <form onSubmit={handleSubmit} className="grid items-start gap-6 lg:grid-cols-[1.55fr_1fr]">
@@ -222,7 +321,6 @@ export default function AddBook() {
           <PanelHeader
             icon={BookOpen}
             title="Bibliographic details"
-            subtitle="Enter title metadata and optionally upload cover art."
           />
 
           {error && (
@@ -256,41 +354,70 @@ export default function AddBook() {
               />
             </Field>
 
-            <Field label="Genre / category" htmlFor="book-genre" required>
-              <div className="space-y-2.5">
-                <Input
-                  id="book-genre"
-                  required
-                  placeholder="e.g. Computer Science"
-                  value={formData.genre}
-                  onChange={(e) => updateField('genre', e.target.value)}
-                />
+            <Field
+              label="Genres"
+              htmlFor="book-genre"
+              required
+            >
+              <div
+                id="book-genre"
+                role="group"
+                aria-label="Genres"
+                className={cn(
+                  'space-y-2.5 rounded-lg border p-3 transition-colors',
+                  formData.genre.length > 0 ? 'border-success' : 'border-warning'
+                )}
+              >
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-xs text-ink-muted">Quick pick:</span>
-                  {SUGGESTED_GENRES.map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => updateField('genre', g)}
-                      aria-pressed={formData.genre === g}
-                      className={cn(
-                        'rounded-md border px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25',
-                        formData.genre === g
-                          ? 'border-accent bg-accent-soft font-medium text-accent-ink'
-                          : 'border-line bg-surface-subtle text-ink-muted hover:text-ink'
-                      )}
-                    >
-                      {g}
-                    </button>
-                  ))}
+                  {genresLoading ? (
+                    <span className="text-xs text-ink-muted">Loading genres…</span>
+                  ) : genreList.length === 0 ? (
+                    <span className="text-xs text-ink-muted">No genres yet.</span>
+                  ) : (
+                    genreList.map((g) => {
+                      const active = formData.genre.includes(g);
+                      return (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() => toggleGenre(g)}
+                          aria-pressed={active}
+                          className={cn(
+                            'rounded-md border px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25',
+                            active
+                              ? 'border-accent bg-accent-soft font-medium text-accent-ink'
+                              : 'border-line bg-surface-subtle text-ink-muted hover:text-ink'
+                          )}
+                        >
+                          {g}
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
+                {!editing && (
+                <Link
+                  to="/genres/new"
+                  state={{ from: '/catalog/new' }}
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ formData, cover }));
+                    } catch {
+                      // Draft too large to keep (e.g. a big cover); the form simply starts empty.
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-sm text-xs font-semibold text-accent-ink underline underline-offset-2 outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
+                >
+                  <Plus className="size-3" aria-hidden="true" />
+                  Add genre
+                </Link>
+                )}
               </div>
             </Field>
 
             <Field
-              label="Shelf / classification (optional)"
+              label="Shelf Location (optional)"
               htmlFor="book-classification"
-              hint="Dewey decimal or library call number"
             >
               <Input
                 id="book-classification"
@@ -300,25 +427,29 @@ export default function AddBook() {
                 className="font-sans"
               />
             </Field>
+          </div>
+        </Panel>
 
+        {/* Right: cover upload & copy count stepper */}
+        <div className="space-y-6">
+          <Panel className="space-y-4">
             <Field
               label="Book cover (optional)"
               htmlFor="book-cover"
-              hint={
-                coverBusy
-                  ? 'Compressing image…'
-                  : 'JPG or PNG auto-compressed to fit. Leave empty for a generated color spine.'
-              }
+              hint="Move and resize the picture to crop it. Leave empty for a generated color spine."
             >
               <div className="flex flex-wrap items-center gap-3">
-                <SpineCover title={formData.title || 'Book Title'} genre={formData.genre} src={cover} size="md" />
+                <SpineCover title={formData.title || 'Book Title'} genre={formData.genre.join(', ')} src={cover} size="md" />
                 <div className="min-w-[210px] flex-1">
                   <Input
                     id="book-cover"
                     type="file"
                     accept="image/*"
-                    disabled={coverBusy}
-                    onChange={(e) => onCoverFile(e.target.files?.[0])}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      onCoverFile(f);
+                    }}
                     className="h-auto py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-accent-ink hover:file:bg-accent-soft/80"
                   />
                 </div>
@@ -328,59 +459,26 @@ export default function AddBook() {
                   </Button>
                 )}
               </div>
+              <PhotoCropper
+                file={coverCropFile}
+                onCancel={() => setCoverCropFile(null)}
+                onConfirm={applyCoverCrop}
+                title="Crop book cover"
+                aspect={0.7}
+                frameWidth={224}
+                outputWidth={280}
+                maxBytes={190000}
+              />
             </Field>
-          </div>
-        </Panel>
-
-        {/* Right: live SpineCover catalog preview & copy count stepper */}
-        <div className="space-y-6">
-          <Panel className="space-y-4">
-            <PanelHeader title="Live catalog preview" subtitle="How this title appears in the catalog." />
-
-            <div className="flex items-start gap-4 border-t border-line pt-4">
-              <SpineCover title={formData.title || 'Book Title'} genre={formData.genre} src={cover} size="md" />
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="line-clamp-2 font-display text-sm font-semibold text-ink">
-                  {formData.title || 'Untitled book'}
-                </p>
-                <p className="truncate text-xs text-ink-muted">
-                  {formData.author || 'Author name'}
-                </p>
-                <div className="pt-1">
-                  <Badge variant="neutral" className="text-[11px]">
-                    {formData.genre || 'General'}
-                  </Badge>
-                </div>
-                {formData.classification && (
-                  <p className="pt-1 font-sans text-[11px] text-ink-muted">
-                    Call: {formData.classification}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-1.5 rounded-lg border border-line bg-surface-subtle p-3 text-xs">
-              <div className="flex justify-between text-ink-muted">
-                <span>Physical copies</span>
-                <span className="font-sans font-semibold tabular-nums text-ink">{copyCount}</span>
-              </div>
-              <div className="flex justify-between text-ink-muted">
-                <span>Initial condition</span>
-                <span className="font-semibold text-success-ink">Good</span>
-              </div>
-              <div className="flex justify-between text-ink-muted">
-                <span>Initial status</span>
-                <span className="font-semibold text-info-ink">Available</span>
-              </div>
-            </div>
           </Panel>
 
           <Panel className="space-y-4">
+            {!editing && (
+              <>
             <Field
               label="Physical copies (1–50)"
               htmlFor="book-copies"
               required
-              hint="Allocates sequential accession barcodes automatically"
             >
               <div className="flex items-center gap-2">
                 <Button
@@ -423,19 +521,53 @@ export default function AddBook() {
                 {copyCount === 1 ? 'barcode label' : 'barcode labels'} will be minted on submission.
               </span>
             </div>
+              </>
+            )}
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line pt-4">
-              <Button type="button" variant="outline" onClick={() => navigate('/catalog')}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate(editing ? `/catalog/book/${editId}` : '/catalog')}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={submitting}>
-                <Plus className="size-4" aria-hidden="true" />
-                {submitting ? 'Registering & generating labels…' : 'Add book & generate QR codes'}
+                {!editing && <Plus className="size-4" aria-hidden="true" />}
+                {editing
+                  ? submitting
+                    ? 'Saving…'
+                    : 'Save changes'
+                  : submitting
+                  ? 'Registering & generating labels…'
+                  : 'Add book & generate QR codes'}
               </Button>
             </div>
           </Panel>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title={editing ? 'Save these changes?' : 'Add this book?'}
+        description={
+          editing ? (
+            <>
+              The details for <span className="font-semibold text-ink">{formData.title.trim()}</span> will be updated.
+            </>
+          ) : (
+            <>
+              <span className="font-semibold text-ink">{formData.title.trim()}</span> will be added to the catalog with{' '}
+              <span className="font-semibold tabular-nums text-ink">{copyCount}</span> {copyCount === 1 ? 'copy' : 'copies'},
+              and a QR label will be generated for each.
+            </>
+          )
+        }
+        confirmLabel={editing ? 'Save changes' : 'Add book'}
+        busy={submitting}
+        onConfirm={submit}
+        onClose={() => setConfirmOpen(false)}
+      />
     </div>
   );
 }

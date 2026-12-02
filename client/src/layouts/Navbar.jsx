@@ -14,6 +14,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
+import { api } from '../api.js';
 import { NAV } from './Sidebar.jsx';
 import { BrandLogo } from '../components/brand-logo.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
@@ -56,6 +57,32 @@ export function Navbar({
       return {};
     }
   })();
+
+  // The profile photo lives on the server record; keep the navbar copy in step with it.
+  const [avatar, setAvatar] = useState(me.avatar || null);
+
+  useEffect(() => {
+    if (kioskMode) return undefined;
+    let live = true;
+    api('/api/profile')
+      .then((p) => {
+        if (!live) return;
+        setAvatar(p.avatar || null);
+        try {
+          const staff = JSON.parse(localStorage.getItem('staff') || '{}');
+          localStorage.setItem('staff', JSON.stringify({ ...staff, avatar: p.avatar || null }));
+        } catch {
+          // A broken local copy is rebuilt on the next sign-in.
+        }
+      })
+      .catch(() => {});
+    const onChanged = (e) => setAvatar(e.detail?.avatar || null);
+    window.addEventListener('stlu-profile-changed', onChanged);
+    return () => {
+      live = false;
+      window.removeEventListener('stlu-profile-changed', onChanged);
+    };
+  }, [kioskMode]);
 
   const results = NAV.filter((l) =>
     (l.label + l.to).toLowerCase().includes(q.trim().toLowerCase())
@@ -206,8 +233,12 @@ export function Navbar({
                 aria-expanded={profileOpen}
                 className="flex h-9 items-center gap-2 rounded-lg border border-line bg-surface pl-1.5 pr-2.5 transition-colors hover:bg-surface-subtle"
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-xs font-semibold text-accent-foreground">
-                  {(me.username || 'S')[0].toUpperCase()}
+                <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-md bg-accent text-xs font-semibold text-accent-foreground">
+                  {avatar ? (
+                    <img src={avatar} alt="" className="size-full object-cover" />
+                  ) : (
+                    (me.username || 'S')[0].toUpperCase()
+                  )}
                 </span>
                 <span className="hidden max-w-[120px] truncate text-xs font-semibold text-ink sm:block">
                   {me.username || 'Staff'}

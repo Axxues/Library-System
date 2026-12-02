@@ -8,9 +8,11 @@ import {
   QrCode,
   ScanLine,
   Search as SearchIcon,
+  ShieldCheck,
   Users,
 } from 'lucide-react';
 import { cn } from '../lib/cn.js';
+import { isAdmin } from '../lib/session.js';
 
 export const NAV_SECTIONS = [
   {
@@ -23,9 +25,9 @@ export const NAV_SECTIONS = [
   {
     title: 'Management',
     items: [
-      { to: '/catalog', label: 'Catalog & Copies', shortLabel: 'Catalog', Icon: BookOpen },
-      { to: '/patrons', label: 'Patrons Directory', shortLabel: 'Members', Icon: Users },
-      { to: '/loans', label: 'Circulation Activity', shortLabel: 'Loans', Icon: ClipboardList },
+      { to: '/catalog', label: 'Book Catalog', shortLabel: 'Catalog', Icon: BookOpen },
+      { to: '/patrons', label: 'Patrons', shortLabel: 'Members', Icon: Users },
+      { to: '/loans', label: 'Borrow History', shortLabel: 'Loans', Icon: ClipboardList },
     ],
   },
   {
@@ -37,6 +39,12 @@ export const NAV_SECTIONS = [
 ];
 
 export const NAV = NAV_SECTIONS.flatMap((s) => s.items);
+
+// Shown to admins only; the server enforces it too.
+const ADMIN_SECTION = {
+  title: 'Administration',
+  items: [{ to: '/admin', label: 'Staff Accounts', shortLabel: 'Admin', Icon: ShieldCheck }],
+};
 
 export function Sidebar({ open, setOpen, collapsed, onToggle }) {
   const [isDesktop, setIsDesktop] = useState(
@@ -94,7 +102,7 @@ export function Sidebar({ open, setOpen, collapsed, onToggle }) {
             isCollapsed ? 'p-2.5' : 'px-3 py-4'
           )}
         >
-          {NAV_SECTIONS.map((section, idx) => (
+          {(isAdmin() ? [...NAV_SECTIONS, ADMIN_SECTION] : NAV_SECTIONS).map((section, idx) => (
             <div key={section.title || idx} className="space-y-1">
               {!isCollapsed ? (
                 <div className="px-2.5 pb-1.5 pt-1">

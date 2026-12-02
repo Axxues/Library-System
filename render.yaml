@@ -1,0 +1,61 @@
+# Render blueprint for the free-tier deployment: one Node service that serves
+# both the API and the built React client, talking to a managed MySQL-compatible
+# database (TiDB Cloud Starter). See docs/DEPLOY-FREE.md.
+#
+# Secrets are marked `sync: false`: Render prompts for them on first deploy and
+# stores them in the dashboard rather than in this file.
+services:
+  - type: web
+    name: library-system
+    runtime: node
+    plan: free
+    # Closest region to the library. Keep the database in the same one.
+    region: singapore
+    branch: main
+    buildCommand: npm --prefix server ci && npm --prefix client ci && npm --prefix client run build
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    envVars:
+      # Vite 8 needs >=20.19 or >=22.12; pin it so a host default cannot break the build.
+      - key: NODE_VERSION
+        value: "22.12.0"
+      - key: NODE_ENV
+        value: production
+
+      # --- Database (managed MySQL / TiDB Cloud) ---
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: librarydb
+      # Managed providers refuse plaintext connections.
+      - key: DB_SSL
+        value: required
+      # Free tiers cap concurrent connections far below a LAN server's 25.
+      - key: DB_POOL_SIZE
+        value: "5"
+
+      # --- Auth ---
+      # Render generates a strong secret; changing it signs every staff member out.
+      - key: JWT_SECRET
+        generateValue: true
+
+      # --- Behind Render's proxy, req.ip is the proxy unless one hop is trusted.
+      # Without this the login throttle treats all staff as one client.
+      - key: TRUST_PROXY
+        value: "1"
+
+      # The client is served from this same origin, so CORS stays unused.
+      # Set this only for the split deployment (client on Vercel, API here).
+      - key: CORS_ORIGIN
+        sync: false
+
+      # No Python and an ephemeral disk on the free plan: train through
+      # .github/workflows/train-recommender.yml instead.
+      - key: ML_AUTO_TRAIN
+        value: "0"
