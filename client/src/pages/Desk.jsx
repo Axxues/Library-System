@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -159,6 +159,8 @@ export default function Desk() {
   const [selected, setSelected] = useState(null);
   const [closing, setClosing] = useState(false);
   const [entered, setEntered] = useState(false);
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef(null);
   const [stats, setStats] = useState({
     books: '—',
     active: '—',
@@ -252,22 +254,35 @@ export default function Desk() {
   }, [fetchDashboardData]);
 
   const openDrawer = (key) => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    closingRef.current = false;
     setClosing(false);
     setEntered(false);
     setSelected(key);
   };
 
   const closeDrawer = useCallback(() => {
-    setClosing((wasClosing) => {
-      if (wasClosing) return true;
-      setEntered(false);
-      setTimeout(() => {
-        setSelected(null);
-        setClosing(false);
-      }, 280);
-      return true;
-    });
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    setEntered(false);
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      closingRef.current = false;
+      setSelected(null);
+      setClosing(false);
+    }, 280);
   }, []);
+
+  useEffect(
+    () => () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    },
+    []
+  );
 
   useEffect(() => {
     if (!selected) return;
