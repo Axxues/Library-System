@@ -193,7 +193,7 @@ export default function MlStatus() {
         context="Administration"
         title="Recommender training"
         description="What the recommender is serving, whether the background fit would run right now, and why."
-        badge={<Badge variant={state.variant} statusDot>{state.label}</Badge>}
+        badge={<Badge variant={state.variant}>{state.label}</Badge>}
         actions={
           <Button variant="outline" onClick={() => load()} disabled={refreshing}>
             <RefreshCw className={refreshing ? 'size-4 animate-spin' : 'size-4'} aria-hidden="true" />
