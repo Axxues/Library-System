@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "start": "node index.js",
-    "test": "node --test --test-concurrency=1",
+    "test": "node scripts/run-tests.js",
     "demo": "node scripts/demo.js",
     "demo:profile": "node scripts/demo-profile.js",
     "export:training": "node export-training-data.js"

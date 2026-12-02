@@ -38,7 +38,7 @@ BASELINES = ("popularity", "heuristic")
 SPLIT_RATIO = 0.8
 TOP_N = 10
 
-# Weights mirror server/recommender.js (author +3, genre +2, popularity
+# Weights mirror server/ml/recommender.js (author +3, genre +2, popularity
 # capped at 5 and scaled by 0.5) so the heuristic is the preserved baseline
 # scoring rule, re-centred on the patron's own training history.
 HEURISTIC_AUTHOR_WEIGHT = 3.0

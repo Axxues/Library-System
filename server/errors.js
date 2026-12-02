@@ -6,6 +6,7 @@ const PUBLIC_ERRORS = new Set([
   'copy already borrowed',
   'no active loan for this pair',
   'unknown patron',
+  'borrowing limit reached',
   'copy code collision',
 ]);
 

@@ -669,7 +669,7 @@ export default function Lookup() {
                       >
                         <Cover title={r.title} size="md" />
                         <p className="mt-2.5 text-xs font-semibold text-ink line-clamp-2 leading-tight">{r.title}</p>
-                        <p className="mt-0.5 text-[10px] text-muted-foreground line-clamp-1">{r.author || r.genre || 'Staff pick'}</p>
+                        <p className="mt-0.5 text-[10px] text-muted-foreground line-clamp-1">{r.author || r.genre || 'From the collection'}</p>
                         <Button
                           size="sm"
                           variant="ghost"

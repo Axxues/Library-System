@@ -1,6 +1,9 @@
 const { getTransaction } = require('../db');
 const { buildRecs } = require('../ml/features');
 
+// Keep in sync with BORROW_LIMIT in client/src/pages/Patrons.jsx.
+const BORROW_LIMIT = 3;
+
 async function circulate({ patronCode, copyCode, action }) {
   const t0 = Date.now();
 
@@ -22,6 +25,17 @@ async function circulate({ patronCode, copyCode, action }) {
 
       let loan;
       if (action === 'checkout') {
+        // Mirror the client's BORROW_LIMIT (Patrons.jsx). Lock the patron row so
+        // concurrent checkouts of different copies cannot all read the same
+        // pre-increment count and collectively exceed the limit.
+        await tx.conn.query('SELECT id FROM Patrons WHERE id=? FOR UPDATE', [p.id]);
+        // FOR UPDATE makes this a locking read. A plain COUNT here would use the
+        // transaction's REPEATABLE READ snapshot (created by the patron SELECT)
+        // and every concurrent checkout would see the same stale zero.
+        const [active] = await tx.conn.query(
+          'SELECT COUNT(*) AS n FROM Loans WHERE patronId=? AND returnAt IS NULL FOR UPDATE', [p.id]
+        );
+        if (Number(active[0].n) >= BORROW_LIMIT) throw new Error('borrowing limit reached');
         if (cp.status !== 'Available') throw new Error('copy already borrowed');
         // Conditional flip is the second guard: any writer that changed the
         // row after our lock makes affectedRows 0 instead of double-lending.

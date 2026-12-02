@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const { getPool } = require('../db');
 const { loadModel, recommendWithModel, MODEL_PATH } = require('../ml/model');
 
-const BASE = 'http://localhost:4000';
+const BASE = process.env.TEST_BASE || 'http://localhost:4000';
 
 test.after(async () => {
   await getPool().end();
@@ -26,9 +26,11 @@ function assertRecShape(recs) {
   assert.ok(Array.isArray(recs), 'recommendations is an array');
   assert.ok(recs.length <= 5, 'at most five recommendations');
   for (const r of recs) {
-    assert.deepStrictEqual(Object.keys(r).sort(), ['id', 'title']);
+    assert.deepStrictEqual(Object.keys(r).sort(), ['author', 'genre', 'id', 'title']);
     assert.strictEqual(typeof r.id, 'number', 'recommendation id is numeric');
     assert.strictEqual(typeof r.title, 'string', 'recommendation title is a string');
+    assert.ok(r.author === null || typeof r.author === 'string', 'author is a string or null');
+    assert.ok(r.genre === null || typeof r.genre === 'string', 'genre is a string or null');
   }
 }
 

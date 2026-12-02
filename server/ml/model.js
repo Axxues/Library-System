@@ -91,7 +91,12 @@ function recommendWithModel({ patronId, scannedBookId, catalog, historyIds, mode
   if (scanned) skip.add(idKey(scanned.id));
 
   const meta = model.metadata || {};
-  const pops = model.popularity || {};
+  // Use the live popularity computed from the current DB when the caller
+  // supplied it. Using the artifact snapshot here made patrons inside the
+  // artifact rank on stale counts while fallback patrons used live counts.
+  const pops = (popularity && typeof popularity === 'object')
+    ? popularity
+    : (model.popularity || {});
   const scan = scanned
     ? { author: scanned.author ?? meta[idKey(scanned.id)]?.author, genre: scanned.genre ?? meta[idKey(scanned.id)]?.genre }
     : (meta[idKey(scannedBookId)] || {});
@@ -121,4 +126,42 @@ function recommendWithModel({ patronId, scannedBookId, catalog, historyIds, mode
     .map((r) => r.id);
 }
 
-module.exports = { recommendWithModel, loadModel, MODEL_PATH };
+// Startup visibility: a valid-looking artifact can still be stale or trained
+// on too few patrons to personalise anyone. Warn instead of serving silently.
+function describeModel(model) {
+  if (!model) return { loaded: false };
+  const activeUsers = (model.userVectors || []).filter(
+    (v) => Array.isArray(v) && v.some((x) => x !== 0)
+  ).length;
+  const activeItems = (model.itemVectors || []).filter(
+    (v) => Array.isArray(v) && v.some((x) => x !== 0)
+  ).length;
+  const trained = Date.parse(model.trainedAt || '');
+  return {
+    loaded: true,
+    users: (model.userIds || []).length,
+    items: (model.itemIds || []).length,
+    factors: model.factors,
+    activeUsers,
+    activeItems,
+    ageDays: Number.isFinite(trained) ? Math.floor((Date.now() - trained) / 86400000) : null,
+  };
+}
+
+function logModelHealth() {
+  const info = describeModel(loadModel(MODEL_PATH, { warn: false }));
+  if (!info.loaded) {
+    console.warn('ML model not loaded: recommendations use the tri-hybrid baseline.');
+    return info;
+  }
+  console.log(`ML model loaded: ${info.users} users / ${info.items} items, ${info.activeUsers} non-zero user vectors, ${info.activeItems} non-zero item vectors, ${info.ageDays ?? 'unknown'} days old`);
+  if (info.ageDays !== null && info.ageDays > 30) {
+    console.warn(`ML artifact is ${info.ageDays} days old; retrain to refresh its factors and popularity.`);
+  }
+  if (info.activeUsers < info.users / 2) {
+    console.warn(`ML artifact has only ${info.activeUsers}/${info.users} non-zero user vectors; most patrons will receive baseline-style rankings.`);
+  }
+  return info;
+}
+
+module.exports = { recommendWithModel, loadModel, MODEL_PATH, describeModel, logModelHealth };

@@ -7,7 +7,7 @@ test.after(async () => {
   await getPool().end();
 });
 
-const BASE = 'http://localhost:4000';
+const BASE = process.env.TEST_BASE || 'http://localhost:4000';
 async function login() {
   const r = await (await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'staff1', password: 'staff123' }) })).json();
   return r.token;
@@ -130,7 +130,9 @@ test('concurrent checkout of one copy has exactly one winner', async () => {
   const token = await login();
   const { bookId, copyCode } = await freshCopy(token, 'checkout-race');
   try {
-    const patrons = ['P-0001', 'P-0002', 'P-0003', 'P-0004'];
+    // The clean seed has exactly three patrons; P-0004 only exists after a
+    // registration test, so it cannot be assumed here.
+    const patrons = ['P-0001', 'P-0002', 'P-0003'];
     const results = await Promise.all(patrons.map((patronCode) => circulation(token, patronCode, copyCode, 'checkout')));
     assert.strictEqual(results.filter((r) => r.status === 200).length, 1, JSON.stringify(results));
     for (const r of results.filter((x) => x.status !== 200)) {
@@ -168,5 +170,41 @@ test('concurrent return of the same loan has exactly one winner', async () => {
     assert.strictEqual(await returnLogCount(copyCode, patronCode), logsBefore + 1, 'duplicate return log');
   } finally {
     await removeCopy(bookId, copyCode);
+  }
+});
+
+test('borrowing limit allows exactly 3 concurrent checkouts for one patron', async () => {
+  const token = await login();
+  const pool = await getPool();
+  const reg = await fetch(BASE + '/api/patrons', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ name: 'Limit Test ' + Date.now() }),
+  });
+  assert.strictEqual(reg.status, 200);
+  const patronCode = (await reg.json()).code;
+  const copies = [];
+  for (let i = 0; i < 4; i++) copies.push(await freshCopy(token, `limit-${i}`));
+  try {
+    const results = await Promise.all(copies.map((b) => circulation(token, patronCode, b.copyCode, 'checkout')));
+    const granted = results.filter((r) => r.status === 200).length;
+    assert.strictEqual(granted, 3, JSON.stringify(results));
+    for (const r of results.filter((x) => x.status !== 200)) {
+      assert.strictEqual(r.status, 400, JSON.stringify(r));
+      assert.strictEqual(r.body.error, 'borrowing limit reached', JSON.stringify(r));
+    }
+    const [rows] = await pool.query(
+      'SELECT COUNT(*) AS n FROM Loans l JOIN Patrons p ON p.id=l.patronId WHERE p.code=? AND l.returnAt IS NULL',
+      [patronCode]
+    );
+    assert.strictEqual(rows[0].n, 3, 'patron exceeded the 3-title limit');
+  } finally {
+    for (const b of copies) {
+      await circulation(token, patronCode, b.copyCode, 'return').catch(() => {});
+      await removeCopy(b.bookId, b.copyCode);
+    }
+    await pool.query('DELETE FROM Loans WHERE patronId=(SELECT id FROM Patrons WHERE code=?)', [patronCode]);
+    await pool.query('DELETE FROM Patrons WHERE code=?', [patronCode]);
+    await pool.query('DELETE FROM Logs WHERE detail LIKE ?', [`${patronCode}/%`]);
   }
 });

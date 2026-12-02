@@ -29,6 +29,14 @@ test('weights dot, author, genre and capped popularity exactly', () => {
   // 11: dot 1 + 0.5 author + 0.05*min(9,5) = 1.75; 12: dot 0 + 0.25 genre + 0.05 = 0.30
   assert.deepStrictEqual(recommendWithModel({ patronId:7, scannedBookId:10, catalog, historyIds:[], model, k:2 }), [11,12]);
 });
+test('live popularity overrides the artifact snapshot in the ML branch', () => {
+  const model = { version:1, userIds:[7], itemIds:[1,2], userVectors:[[1,0]], itemVectors:[[1,0],[1,0]], metadata:{}, popularity:{1:0,2:5} };
+  const catalog = [{id:1,author:'X',genre:'G'},{id:2,author:'Y',genre:'H'}];
+  const live = {1:5,2:0};
+  // Stale artifact alone would rank 2; current DB counts rank 1.
+  assert.deepStrictEqual(recommendWithModel({ patronId:7, scannedBookId:null, catalog, historyIds:[], model, k:2, popularity:live }), [1,2]);
+  assert.deepStrictEqual(recommendWithModel({ patronId:7, scannedBookId:null, catalog, historyIds:[], model, k:2 }), [2,1]);
+});
 test('breaks score ties by higher dot before lower id', () => {
   const model = { version:1, userIds:[7], itemIds:[1,2], userVectors:[[1,0]], itemVectors:[[0,1],[0.25,0]], metadata:{}, popularity:{1:5,2:0} };
   const catalog = [{id:1,author:'X',genre:'G'},{id:2,author:'Y',genre:'H'}];

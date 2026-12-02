@@ -3,3 +3,10 @@ client/node_modules/
 client/dist/
 .env
 .worktrees/
+
+# Offline ML pipeline outputs. training.json is exported patron loan history,
+# regenerated per export and never committed. The committed model artifact
+# stays tracked on purpose as the synthetic placeholder.
+ml/data/training.json
+__pycache__/
+*.pyc

@@ -15,7 +15,13 @@ async function buildRecs(tx, patronId, scannedBookId) {
   // Keep the co-borrow/popularity SQL above: recommendWithModel uses it for the
   // baseline fallback when the artifact is missing or has no vector for a patron.
   const ids = recommendWithModel({ patronId, scannedBookId, catalog: cat, historyIds: hist, model, k: 5, coBorrow: coMap, popularity: popMap });
-  return ids.map((id) => ({ id, title: cat.find((b) => b.id === id).title }));
+  // Return the metadata the UI needs to label a recommendation. Without author
+  // and genre the Lookup panel falls back to "Staff pick", which mislabels an
+  // algorithmic result as a human-curated one.
+  return ids.map((id) => {
+    const book = cat.find((b) => b.id === id);
+    return { id, title: book.title, author: book.author || null, genre: book.genre || null };
+  });
 }
 
 module.exports = { buildRecs };
