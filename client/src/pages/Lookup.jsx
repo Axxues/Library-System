@@ -144,7 +144,9 @@ export default function Lookup() {
   const [catalogView, setCatalogView] = useState('grid'); // grid | table
 
   // Patron self-service pass state
-  const [patronCode, setPatronCode] = useState('P-0001');
+  // Empty by default: the kiosk is used by many different borrowers, and a
+  // pre-filled code reads as someone else's pass. The placeholder shows the format.
+  const [patronCode, setPatronCode] = useState('');
   const [patronData, setPatronData] = useState(null);
   const [patronBusy, setPatronBusy] = useState(false);
   const [recOnly, setRecOnly] = useState(false);
