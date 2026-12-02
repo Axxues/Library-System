@@ -8,22 +8,16 @@ import {
   Lock,
   ShieldCheck,
   ShieldOff,
-  Sliders,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { cn } from '../lib/cn.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
+import { Field } from '../components/ui/field.jsx';
 import { Input } from '../components/ui/input.jsx';
-
-function Panel({ className, children }) {
-  return (
-    <section className={cn('min-w-0 rounded-md border border-line bg-surface p-5 shadow-card sm:p-6', className)}>
-      {children}
-    </section>
-  );
-}
+import { PageHeader } from '../components/ui/page-header.jsx';
+import { Panel, PanelHeader } from '../components/ui/panel.jsx';
 
 export default function Settings() {
   const [msg, setMsg] = useState('');
@@ -44,9 +38,15 @@ export default function Settings() {
   };
 
   useEffect(() => {
+    let live = true;
     api('/api/profile')
-      .then((p) => setTotp((t) => ({ ...t, enabled: !!p.totpEnabled })))
+      .then((p) => {
+        if (live) setTotp((t) => ({ ...t, enabled: !!p.totpEnabled }));
+      })
       .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, []);
 
   const savePw = async (e) => {
@@ -62,20 +62,21 @@ export default function Settings() {
     setBusy(true);
     setMsg('');
     try {
-      await api('/api/settings/password', {
+      const result = await api('/api/settings/password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ current: pw.current, next: pw.next }),
       });
       setPw({ current: '', next: '', confirm: '' });
+      if (result.token) localStorage.setItem('token', result.token);
       notice('Password updated successfully.', true);
-    } catch (e) {
+    } catch (err) {
       notice(
-        e.message === 'unreachable'
+        err.message === 'unreachable'
           ? 'Cannot reach the server.'
-          : e.message === 'unauthorized'
-          ? 'Session expired.'
-          : 'Current password incorrect.'
+          : err.message === 'unauthorized'
+            ? 'Session expired.'
+            : 'Current password incorrect.'
       );
     } finally {
       setBusy(false);
@@ -87,8 +88,8 @@ export default function Settings() {
     try {
       const s = await api('/api/settings/totp/setup', { method: 'POST' });
       setTotp((t) => ({ ...t, qr: s.qr, secret: s.secret || '', code: '' }));
-    } catch (e) {
-      notice(e.message === 'unreachable' ? 'Cannot reach the server.' : e.message);
+    } catch (err) {
+      notice(err.message === 'unreachable' ? 'Cannot reach the server.' : err.message);
     }
   };
 
@@ -137,72 +138,55 @@ export default function Settings() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 animate-fade-in">
-      {/* Civic page header */}
-      <header className="relative overflow-hidden rounded-md border border-line bg-surface px-6 py-6 shadow-card">
-        <div className="absolute inset-x-0 top-0 h-0.5 bg-accent" aria-hidden="true" />
-        <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-sm border border-line bg-accent-soft text-accent">
-            <Sliders className="size-5 stroke-[1.7]" />
-          </div>
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">Security &amp; preferences</p>
-            <h1 className="mt-0.5 font-serif text-3xl font-semibold tracking-tight text-ink">System settings</h1>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Manage your login password and two-factor authenticator app.
-            </p>
-          </div>
-        </div>
-      </header>
+    <div className="mx-auto max-w-5xl space-y-6 text-ink">
+      <PageHeader
+        context="Security & preferences"
+        title="System settings"
+        description="Manage your login password and two-factor authenticator app."
+      />
 
       {msg && (
         <div
           role="alert"
           className={cn(
-            'flex items-start gap-2.5 rounded-sm border p-3.5 text-xs',
+            'flex items-start gap-2.5 rounded-lg border p-3.5 text-xs',
             isSuccess
-              ? 'border-success/30 bg-success/10 text-success'
-              : 'border-destructive/30 bg-destructive/10 text-destructive'
+              ? 'border-success/30 bg-success/[0.12] text-success-ink'
+              : 'border-destructive/30 bg-destructive/[0.12] text-destructive-ink'
           )}
         >
           {isSuccess ? (
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           ) : (
-            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           )}
           <span>{msg}</span>
         </div>
       )}
 
-      <div className="grid gap-5 md:grid-cols-2">
-        {/* Password card */}
-        <Panel className="space-y-4">
-          <div className="flex items-center gap-3 border-b border-line pb-3">
-            <div className="flex size-8 items-center justify-center rounded-sm bg-accent-soft text-accent">
-              <Lock className="size-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Change password</h2>
-              <p className="text-xs text-muted-foreground">Minimum of 6 characters required.</p>
-            </div>
-          </div>
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        {/* Left column: Change Password form */}
+        <Panel className="space-y-5">
+          <PanelHeader
+            icon={Lock}
+            title="Change password"
+            subtitle="Minimum of 6 characters required."
+            className="border-b border-line pb-3.5"
+          />
 
-          <form onSubmit={savePw} className="space-y-3.5">
-            <div className="space-y-1.5">
-              <label htmlFor="pw-current" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Current password</label>
-              <div className="relative">
-                <Input
-                  id="pw-current"
-                  required
-                  type={showPw ? 'text' : 'password'}
-                  value={pw.current}
-                  onChange={(e) => setPw({ ...pw, current: e.target.value })}
-                  placeholder="Enter current password"
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="pw-next" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">New password</label>
+          <form onSubmit={savePw} className="space-y-4">
+            <Field label="Current password" htmlFor="pw-current" required>
+              <Input
+                id="pw-current"
+                required
+                type={showPw ? 'text' : 'password'}
+                value={pw.current}
+                onChange={(e) => setPw({ ...pw, current: e.target.value })}
+                placeholder="Enter current password"
+              />
+            </Field>
+
+            <Field label="New password" htmlFor="pw-next" required>
               <Input
                 id="pw-next"
                 required
@@ -211,9 +195,9 @@ export default function Settings() {
                 onChange={(e) => setPw({ ...pw, next: e.target.value })}
                 placeholder="At least 6 characters"
               />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="pw-confirm" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Confirm new password</label>
+            </Field>
+
+            <Field label="Confirm new password" htmlFor="pw-confirm" required>
               <Input
                 id="pw-confirm"
                 required
@@ -222,9 +206,9 @@ export default function Settings() {
                 onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
                 placeholder="Repeat new password"
               />
-            </div>
+            </Field>
 
-            <div className="flex items-center justify-between gap-2 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
               <Button
                 type="button"
                 size="sm"
@@ -232,42 +216,43 @@ export default function Settings() {
                 onClick={() => setShowPw((v) => !v)}
                 aria-label={showPw ? 'Hide passwords' : 'Show passwords'}
               >
-                {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                {showPw ? 'Hide' : 'Show'}
+                {showPw ? (
+                  <EyeOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-4" aria-hidden="true" />
+                )}
+                <span>{showPw ? 'Hide' : 'Show'}</span>
               </Button>
               <Button type="submit" disabled={busy}>
-                <KeyRound className="size-4" />
+                <KeyRound className="size-4" aria-hidden="true" />
                 {busy ? 'Updating…' : 'Update password'}
               </Button>
             </div>
           </form>
         </Panel>
 
-        {/* Two-factor card */}
-        <Panel className="space-y-4">
-          <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-8 items-center justify-center rounded-sm bg-accent-soft text-accent">
-                <ShieldCheck className="size-4" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-ink">Two-factor authentication</h2>
-                <p className="text-xs text-muted-foreground">Authenticator app verification</p>
-              </div>
-            </div>
-            <Badge variant={totp.enabled ? 'success' : 'neutral'} statusDot>
-              {totp.enabled ? 'Active' : 'Disabled'}
-            </Badge>
-          </div>
+        {/* Right column: Two-Factor Authentication status, QR enrollment & Disable 2FA */}
+        <Panel className="space-y-5">
+          <PanelHeader
+            icon={ShieldCheck}
+            title="Two-factor authentication"
+            subtitle="Authenticator app verification"
+            action={
+              <Badge variant={totp.enabled ? 'success' : 'neutral'} statusDot>
+                {totp.enabled ? 'Active' : 'Disabled'}
+              </Badge>
+            }
+            className="border-b border-line pb-3.5"
+          />
 
           {!totp.enabled && !totp.qr && (
-            <div className="space-y-4 py-1">
-              <p className="text-xs leading-relaxed text-muted-foreground">
+            <div className="space-y-4">
+              <p className="text-sm leading-relaxed text-ink-muted">
                 Add a second layer of security to your library account with Google Authenticator,
                 Microsoft Authenticator, or any TOTP-compatible app.
               </p>
               <Button onClick={setupTotp} variant="outline" className="w-full">
-                <ShieldCheck className="size-4 text-accent" />
+                <ShieldCheck className="size-4 text-accent-ink" aria-hidden="true" />
                 Configure two-factor auth
               </Button>
             </div>
@@ -275,45 +260,58 @@ export default function Settings() {
 
           {!totp.enabled && totp.qr && (
             <div className="space-y-4">
-              <p className="text-xs leading-relaxed text-muted-foreground">
+              <p className="text-xs leading-relaxed text-ink-muted">
                 Scan this code with your authenticator app, then enter the 6-digit code below to
                 finish setup.
               </p>
-              <div className="flex justify-center rounded-sm border border-line bg-canvas p-3">
-                <img src={totp.qr} alt="Two-factor authentication QR code" className="size-40 object-contain" />
+              <div className="flex justify-center rounded-xl border border-line bg-white p-4">
+                <img
+                  src={totp.qr}
+                  alt="Two-factor authentication QR code"
+                  className="size-40 object-contain"
+                />
               </div>
               {totp.secret && (
-                <p className="break-all rounded-sm border border-dashed border-line bg-canvas px-3 py-2 text-center font-mono text-[11px] text-muted-foreground">
+                <p className="break-all rounded-lg border border-dashed border-line bg-surface-subtle px-3 py-2 text-center font-mono text-xs text-ink-muted">
                   Manual key: {totp.secret}
                 </p>
               )}
-              <div className="flex gap-2">
-                <Input
-                  aria-label="Six-digit authentication code"
-                  value={totp.code}
-                  onChange={(e) => setTotp({ ...totp, code: e.target.value })}
-                  placeholder="123456"
-                  inputMode="numeric"
-                  maxLength={6}
-                  className="text-center font-mono"
-                />
-                <Button onClick={verifyTotp} disabled={!totp.code.trim()}>
-                  Verify &amp; enable
-                </Button>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => setTotp({ enabled: false, qr: '', secret: '', code: '' })}>
+              <Field label="Six-digit authentication code" htmlFor="totp-code">
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    id="totp-code"
+                    value={totp.code}
+                    onChange={(e) => setTotp({ ...totp, code: e.target.value })}
+                    placeholder="123456"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className="text-center font-mono tracking-widest tabular-nums"
+                  />
+                  <Button onClick={verifyTotp} disabled={!totp.code.trim()}>
+                    Verify &amp; enable
+                  </Button>
+                </div>
+              </Field>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setTotp({ enabled: false, qr: '', secret: '', code: '' })}
+              >
                 Cancel setup
               </Button>
             </div>
           )}
 
           {totp.enabled && (
-            <div className="space-y-4 py-1">
-              <div className="flex items-start gap-3 rounded-sm border border-success/30 bg-success/10 p-4">
-                <ShieldCheck className="mt-0.5 size-5 shrink-0 text-success" />
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 rounded-xl border border-success/30 bg-success/[0.12] p-4">
+                <ShieldCheck
+                  className="mt-0.5 size-5 shrink-0 text-success-ink"
+                  aria-hidden="true"
+                />
                 <div className="text-xs">
                   <p className="font-semibold text-ink">Two-factor protection is on</p>
-                  <p className="mt-0.5 text-muted-foreground">
+                  <p className="mt-0.5 leading-relaxed text-ink-muted">
                     Your staff login now requires a time-based verification code.
                   </p>
                 </div>
@@ -321,9 +319,9 @@ export default function Settings() {
               <Button
                 variant="outline"
                 onClick={() => setDisableOpen(true)}
-                className="w-full border-destructive/30 text-destructive hover:bg-destructive/10"
+                className="w-full border-destructive/30 text-destructive-ink hover:bg-destructive/[0.12]"
               >
-                <ShieldOff className="size-4" />
+                <ShieldOff className="size-4" aria-hidden="true" />
                 Disable two-factor auth
               </Button>
             </div>
@@ -332,18 +330,18 @@ export default function Settings() {
       </div>
 
       {/* Inline confirmation dialog — closes on Escape and backdrop via the shared Dialog. */}
-      <Dialog open={disableOpen} onClose={closeDisable}>
+      <Dialog open={disableOpen} onClose={closeDisable} className="max-w-md">
         <form onSubmit={confirmDisable} className="space-y-4">
           <div className="border-b border-line pb-3">
-            <h2 className="font-serif text-xl font-semibold text-ink">Disable two-factor auth?</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Confirm with your account password. This removes the verification step from future sign-ins.
+            <h2 className="font-display text-lg font-semibold text-ink">
+              Disable two-factor auth?
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+              Confirm with your account password. This removes the verification step from future
+              sign-ins.
             </p>
           </div>
-          <div className="space-y-1.5">
-            <label htmlFor="disable-pw" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Account password
-            </label>
+          <Field label="Account password" htmlFor="disable-pw" required>
             <Input
               id="disable-pw"
               autoFocus
@@ -352,9 +350,11 @@ export default function Settings() {
               onChange={(e) => setDisablePw(e.target.value)}
               placeholder="Enter your password to confirm"
             />
-          </div>
+          </Field>
           <div className="flex justify-end gap-2 border-t border-line pt-3">
-            <Button type="button" variant="outline" onClick={closeDisable}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={closeDisable}>
+              Cancel
+            </Button>
             <Button type="submit" variant="destructive" disabled={disableBusy || !disablePw.trim()}>
               {disableBusy ? 'Disabling…' : 'Disable 2FA'}
             </Button>
