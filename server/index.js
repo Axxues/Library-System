@@ -192,37 +192,74 @@ app.post('/api/circulation', auth, async (req, res) => {
   const t0 = Date.now();
   const { patronCode, copyCode, action } = req.body;
   if (action !== 'checkout' && action !== 'return') return res.status(400).json({ error: 'unknown action' });
-  const tx = await getTransaction();
-  try {
-    const [pRows] = await tx.conn.query('SELECT * FROM Patrons WHERE code=?', [patronCode]);
-    const p = pRows[0];
-    if (!p || !p.active) throw new Error('unknown or inactive patron');
-    const [cpRows] = await tx.conn.query('SELECT c.id, c.copyCode, c.status, c.`condition`, b.id AS bookId FROM BookCopies c JOIN Books b ON b.id=c.bookId WHERE c.copyCode=?', [copyCode]);
-    const cp = cpRows[0];
-    if (!cp) throw new Error('unknown book copy');
-    let loan;
-    if (action === 'checkout') {
-      if (cp.status !== 'Available') throw new Error('copy already borrowed');
-      const due = new Date(Date.now() + 7 * 864e5);
-      const [r] = await tx.conn.query('INSERT INTO Loans (patronId, copyId, dueAt) VALUES (?,?,?)', [p.id, cp.id, due]);
-      const [loans] = await tx.conn.query('SELECT * FROM Loans WHERE id=?', [r.insertId]);
-      loan = loans[0];
-      await tx.conn.query("UPDATE BookCopies SET status='Borrowed' WHERE id=?", [cp.id]);
-    } else {
-      const [r] = await tx.conn.query('SELECT * FROM Loans WHERE patronId=? AND copyId=? AND returnAt IS NULL ORDER BY checkoutAt DESC LIMIT 1', [p.id, cp.id]);
-      loan = r[0];
-      if (!loan) throw new Error('no active loan for this pair');
-      await tx.conn.query('UPDATE Loans SET returnAt=NOW() WHERE id=?', [loan.id]);
-      await tx.conn.query("UPDATE BookCopies SET status='Available' WHERE id=?", [cp.id]);
-      loan = { ...loan, returnAt: new Date() };
+
+  const attemptCirculation = async () => {
+    const tx = await getTransaction();
+    try {
+      const [pRows] = await tx.conn.query('SELECT * FROM Patrons WHERE code=?', [patronCode]);
+      const p = pRows[0];
+      if (!p || !p.active) throw new Error('unknown or inactive patron');
+
+      // Lock the copy row before reading its status. A plain SELECT under
+      // REPEATABLE READ let two checkouts both observe 'Available' and commit.
+      const [cpRows] = await tx.conn.query(
+        'SELECT id, copyCode, status, `condition`, bookId FROM BookCopies WHERE copyCode=? FOR UPDATE',
+        [copyCode]
+      );
+      const cp = cpRows[0];
+      if (!cp) throw new Error('unknown book copy');
+
+      let loan;
+      if (action === 'checkout') {
+        if (cp.status !== 'Available') throw new Error('copy already borrowed');
+        // Conditional flip is the second guard: any writer that changed the
+        // row after our lock makes affectedRows 0 instead of double-lending.
+        const [flipped] = await tx.conn.query(
+          "UPDATE BookCopies SET status='Borrowed' WHERE id=? AND status='Available'", [cp.id]
+        );
+        if (flipped.affectedRows !== 1) throw new Error('copy already borrowed');
+        const due = new Date(Date.now() + 7 * 864e5);
+        const [r] = await tx.conn.query('INSERT INTO Loans (patronId, copyId, dueAt) VALUES (?,?,?)', [p.id, cp.id, due]);
+        const [loans] = await tx.conn.query('SELECT * FROM Loans WHERE id=?', [r.insertId]);
+        loan = loans[0];
+      } else {
+        const [r] = await tx.conn.query(
+          'SELECT * FROM Loans WHERE patronId=? AND copyId=? AND returnAt IS NULL ORDER BY checkoutAt DESC LIMIT 1 FOR UPDATE',
+          [p.id, cp.id]
+        );
+        loan = r[0];
+        if (!loan) throw new Error('no active loan for this pair');
+        const [returned] = await tx.conn.query(
+          'UPDATE Loans SET returnAt=NOW() WHERE id=? AND returnAt IS NULL', [loan.id]
+        );
+        if (returned.affectedRows !== 1) throw new Error('no active loan for this pair');
+        await tx.conn.query("UPDATE BookCopies SET status='Available' WHERE id=?", [cp.id]);
+        loan = { ...loan, returnAt: new Date() };
+      }
+
+      const recs = await buildRecs(tx, p.id, cp.bookId);
+      const ms = Date.now() - t0;
+      await tx.conn.query('INSERT INTO Logs (action, detail, ms) VALUES (?,?,?)', [action, `${patronCode}/${copyCode}`, ms]);
+      await tx.commit();
+      return { loan, recommendations: recs, ms, condition: cp.condition };
+    } catch (e) { try { await tx.rollback(); } catch {} throw e; }
+    finally { tx.release(); }
+  };
+
+  // Deadlocks are transient under contention; retry the whole transaction so
+  // clients get a deterministic result instead of a generic 400.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return res.json(await attemptCirculation());
+    } catch (e) {
+      const retryable = e.code === 'ER_LOCK_DEADLOCK' || e.code === 'ER_LOCK_WAIT_TIMEOUT';
+      if (retryable && attempt < 3) {
+        await new Promise((resolve) => setTimeout(resolve, 5 * attempt));
+        continue;
+      }
+      return res.status(400).json({ error: publicError(e) });
     }
-    const recs = await buildRecs(tx, p.id, cp.bookId);
-    const ms = Date.now() - t0;
-    await tx.conn.query('INSERT INTO Logs (action, detail, ms) VALUES (?,?,?)', [action, `${patronCode}/${copyCode}`, ms]);
-    await tx.commit();
-    res.json({ loan, recommendations: recs, ms, condition: cp.condition });
-  } catch (e) { try { await tx.rollback(); } catch {} res.status(400).json({ error: publicError(e) }); }
-  finally { tx.release(); }
+  }
 });
 app.get('/api/patrons/:code/recommendations', async (req, res) => {
   const tx = await getTransaction();

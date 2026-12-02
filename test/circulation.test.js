@@ -92,3 +92,81 @@ test('GET loans and status filters return arrays', async () => {
     assert.ok(Array.isArray(await r.json()), 'loans' + suffix + ' is an array');
   }
 });
+
+async function freshCopy(token, label) {
+  const r = await fetch(BASE + '/api/catalog', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ title: `Concurrency Seed ${label}-${Date.now()}`, author: 'QA', genre: 'Test', copies: 1 }),
+  });
+  if (r.status !== 200) assert.fail(`catalog seed failed: ${await r.text()}`);
+  const body = await r.json();
+  return { bookId: body.book.id, copyCode: body.copies[0].copyCode };
+}
+async function activeLoanCount(copyCode) {
+  const pool = await getPool();
+  const [rows] = await pool.query(
+    'SELECT COUNT(*) AS n FROM Loans l JOIN BookCopies c ON c.id=l.copyId WHERE c.copyCode=? AND l.returnAt IS NULL',
+    [copyCode]
+  );
+  return rows[0].n;
+}
+async function returnLogCount(copyCode, patronCode) {
+  const pool = await getPool();
+  const [rows] = await pool.query(
+    "SELECT COUNT(*) AS n FROM Logs WHERE action='return' AND detail=?",
+    [`${patronCode}/${copyCode}`]
+  );
+  return rows[0].n;
+}
+async function removeCopy(bookId, copyCode) {
+  const pool = await getPool();
+  await pool.query('DELETE FROM Loans WHERE copyId=(SELECT id FROM BookCopies WHERE copyCode=?)', [copyCode]);
+  await pool.query('DELETE FROM BookCopies WHERE bookId=?', [bookId]);
+  await pool.query('DELETE FROM Books WHERE id=?', [bookId]);
+}
+
+test('concurrent checkout of one copy has exactly one winner', async () => {
+  const token = await login();
+  const { bookId, copyCode } = await freshCopy(token, 'checkout-race');
+  try {
+    const patrons = ['P-0001', 'P-0002', 'P-0003', 'P-0004'];
+    const results = await Promise.all(patrons.map((patronCode) => circulation(token, patronCode, copyCode, 'checkout')));
+    assert.strictEqual(results.filter((r) => r.status === 200).length, 1, JSON.stringify(results));
+    for (const r of results.filter((x) => x.status !== 200)) {
+      assert.strictEqual(r.status, 400);
+      assert.strictEqual(r.body.error, 'copy already borrowed');
+    }
+    assert.strictEqual(await activeLoanCount(copyCode), 1, 'duplicate active loan for one copy');
+    assert.strictEqual(await copyStatus(copyCode), 'Borrowed');
+    const winner = patrons[results.findIndex((r) => r.status === 200)];
+    assert.strictEqual((await circulation(token, winner, copyCode, 'return')).status, 200);
+    assert.strictEqual(await activeLoanCount(copyCode), 0);
+  } finally {
+    await removeCopy(bookId, copyCode);
+  }
+});
+
+test('concurrent return of the same loan has exactly one winner', async () => {
+  const token = await login();
+  const { bookId, copyCode } = await freshCopy(token, 'return-race');
+  const patronCode = 'P-0002';
+  try {
+    assert.strictEqual((await circulation(token, patronCode, copyCode, 'checkout')).status, 200);
+    const logsBefore = await returnLogCount(copyCode, patronCode);
+    const results = await Promise.all([
+      circulation(token, patronCode, copyCode, 'return'),
+      circulation(token, patronCode, copyCode, 'return'),
+    ]);
+    assert.strictEqual(results.filter((r) => r.status === 200).length, 1, JSON.stringify(results));
+    for (const r of results.filter((x) => x.status !== 200)) {
+      assert.strictEqual(r.status, 400);
+      assert.strictEqual(r.body.error, 'no active loan for this pair');
+    }
+    assert.strictEqual(await activeLoanCount(copyCode), 0);
+    assert.strictEqual(await copyStatus(copyCode), 'Available');
+    assert.strictEqual(await returnLogCount(copyCode, patronCode), logsBefore + 1, 'duplicate return log');
+  } finally {
+    await removeCopy(bookId, copyCode);
+  }
+});

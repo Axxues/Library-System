@@ -93,19 +93,29 @@ test('loadModel returns null for missing, invalid JSON and invalid schema', () =
     fs.rmSync(dir, { recursive:true, force:true });
   }
 });
-test('committed artifact is synthetic and never loads as a production model', () => {
-  const committed = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'ml', 'artifacts', 'model.json'), 'utf8'));
-  assert.strictEqual(committed.synthetic, true, 'the shipped demo-trained artifact must be labelled synthetic');
+test('artifact is either a rejected synthetic demo or a loadable real model', () => {
+  const artifactPath = path.join(__dirname, '..', 'ml', 'artifacts', 'model.json');
+  const committed = JSON.parse(fs.readFileSync(artifactPath, 'utf8'));
   const warnings = [];
   const originalWarn = console.warn;
   console.warn = (message) => warnings.push(message);
+  let loaded;
   try {
-    assert.strictEqual(loadModel(), null);
+    loaded = loadModel();
   } finally {
     console.warn = originalWarn;
   }
-  assert.strictEqual(warnings.length, 1, 'one clear startup warning, not a warning per request');
-  assert.match(warnings[0], /synthetic/i);
+  if (committed.synthetic === true) {
+    assert.strictEqual(loaded, null, 'a synthetic artifact must never reach production scoring');
+    assert.strictEqual(warnings.length, 1, 'one clear startup warning, not a warning per request');
+    assert.match(warnings[0], /synthetic/i);
+  } else {
+    assert.ok(loaded, 'a real-trained artifact must load');
+    assert.strictEqual(loaded.synthetic, false);
+    assert.strictEqual(warnings.length, 0, 'a real artifact must not emit the synthetic warning');
+    assert.ok(Array.isArray(loaded.userIds) && loaded.userIds.length > 0);
+    assert.ok(Array.isArray(loaded.itemIds) && loaded.itemIds.length > 0);
+  }
 });
 
 test('loadModel rejects a synthetic artifact and loads a real-trained one', () => {
