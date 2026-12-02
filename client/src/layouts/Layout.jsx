@@ -6,6 +6,8 @@ import { Sidebar } from './Sidebar.jsx';
 export function Layout({ theme, setTheme, onLogout }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const isAuthed = Boolean(localStorage.getItem('token'));
+  const kioskMode = !isAuthed;
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink selection:bg-accent-soft selection:text-ink">
@@ -15,16 +17,19 @@ export function Layout({ theme, setTheme, onLogout }) {
         theme={theme}
         setTheme={setTheme}
         onLogout={onLogout}
+        kioskMode={kioskMode}
       />
-      <div className="relative flex min-w-0 flex-1 overflow-hidden pt-16">
-        <Sidebar
-          open={sidebarOpen}
-          setOpen={setSidebarOpen}
-          collapsed={collapsed}
-          onToggle={() => setCollapsed((value) => !value)}
-        />
+      <div className="relative flex min-w-0 flex-1 overflow-hidden pt-14">
+        {!kioskMode && (
+          <Sidebar
+            open={sidebarOpen}
+            setOpen={setSidebarOpen}
+            collapsed={collapsed}
+            onToggle={() => setCollapsed((value) => !value)}
+          />
+        )}
         <main className="custom-scrollbar relative w-full min-w-0 flex-1 overflow-y-auto bg-canvas">
-          <div className="mx-auto max-w-[1540px] animate-fade-in-up p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto max-w-[1440px] p-4 motion-safe:animate-fade-in-up sm:p-6 lg:px-8 lg:py-7">
             <Outlet />
           </div>
         </main>

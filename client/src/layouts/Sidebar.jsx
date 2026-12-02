@@ -46,7 +46,7 @@ function readStaff() {
   }
 }
 
-function UserAvatar({ size = 'h-9 w-9 text-sm', bare = false }) {
+function UserAvatar({ size = 'h-8 w-8 text-xs', bare = false }) {
   const me = readStaff();
   const label = (me.username || 'S')[0].toUpperCase();
   if (me.avatar) {
@@ -61,7 +61,7 @@ function UserAvatar({ size = 'h-9 w-9 text-sm', bare = false }) {
   return (
     <span
       className={cn(
-        'flex shrink-0 items-center justify-center bg-accent font-bold text-accent-foreground',
+        'flex shrink-0 items-center justify-center bg-accent font-semibold text-accent-foreground',
         bare ? 'h-full w-full rounded-md' : 'rounded-full',
         size
       )}
@@ -91,27 +91,27 @@ export function Sidebar({ open, setOpen, collapsed, onToggle }) {
       {/* Mobile drawer backdrop — the fixed navbar stays above it. */}
       {open && (
         <div
-          className="overlay-backdrop fixed inset-0 z-20 transition-opacity duration-300 lg:hidden"
+          className="overlay-backdrop fixed inset-0 z-20 transition-opacity duration-200 lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}
 
       <aside
         className={cn(
-          'relative z-20 flex h-[calc(100vh-4rem)] flex-col border-r border-line bg-surface shadow-soft transition-all duration-300 ease-in-out',
-          'max-lg:fixed max-lg:bottom-0 max-lg:left-0 max-lg:top-16',
+          'relative z-20 flex h-[calc(100vh-3.5rem)] shrink-0 flex-col border-r border-line bg-surface transition-[width,transform] duration-200 ease-out',
+          'max-lg:fixed max-lg:bottom-0 max-lg:left-0 max-lg:top-14',
           open ? 'max-lg:translate-x-0' : 'max-lg:-translate-x-full',
-          isCollapsed ? 'w-72 lg:w-14' : 'w-72'
+          isCollapsed ? 'w-64 lg:w-16' : 'w-64'
         )}
       >
-        {/* Desktop collapse rail — 56px when collapsed. */}
+        {/* Desktop collapse toggle */}
         <button
           type="button"
           onClick={onToggle}
           title={isCollapsed ? 'Expand navigation' : 'Collapse navigation'}
           aria-label={isCollapsed ? 'Expand navigation' : 'Collapse navigation'}
           aria-expanded={!isCollapsed}
-          className="absolute -right-3.5 top-6 z-30 hidden h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-muted-foreground shadow-soft transition-colors duration-150 hover:bg-accent-soft hover:text-ink lg:flex"
+          className="absolute -right-3.5 top-5 z-30 hidden h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-ink-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 lg:flex"
         >
           {isCollapsed ? (
             <PanelLeftOpen className="h-3.5 w-3.5 shrink-0" />
@@ -121,24 +121,25 @@ export function Sidebar({ open, setOpen, collapsed, onToggle }) {
         </button>
 
         <nav
+          aria-label="Primary navigation"
           className={cn(
-            'custom-scrollbar flex-1 space-y-6 overflow-y-auto',
-            isCollapsed ? 'p-2' : 'p-4'
+            'custom-scrollbar flex-1 space-y-5 overflow-y-auto',
+            isCollapsed ? 'p-2.5' : 'px-3 py-4'
           )}
         >
           {NAV_SECTIONS.map((section, idx) => (
             <div key={section.title || idx} className="space-y-1">
               {!isCollapsed ? (
-                <div className="flex items-center justify-between px-3 pb-2 pt-1">
-                  <p className="select-none text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1">
+                  <p className="select-none text-xs font-semibold text-ink-muted">
                     {section.title}
                   </p>
-                  <span className="font-mono text-[10px] text-muted-foreground/70">
+                  <span className="font-mono text-[11px] tabular-nums text-ink-muted/70">
                     {section.items.length}
                   </span>
                 </div>
               ) : (
-                <div className="my-2 border-t border-line" />
+                idx > 0 && <div className="my-2 border-t border-line" />
               )}
 
               {section.items.map((item) => (
@@ -148,16 +149,18 @@ export function Sidebar({ open, setOpen, collapsed, onToggle }) {
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
                     cn(
-                      'group relative flex items-center rounded-md transition-colors duration-150 select-none',
-                      isCollapsed ? 'h-11 w-full justify-center px-0' : 'gap-3 px-3.5 py-2.5 text-sm font-medium',
+                      'group relative flex items-center rounded-lg transition-colors duration-150 select-none',
+                      isCollapsed
+                        ? 'h-10 w-full justify-center px-0'
+                        : 'gap-3 px-3 py-2 text-sm',
                       isActive
                         ? cn(
-                            'bg-accent-soft font-semibold text-accent shadow-xs',
+                            'bg-accent-soft font-semibold text-accent-ink',
                             isCollapsed
                               ? 'ring-1 ring-accent/30'
-                              : 'before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-sm before:bg-accent'
+                              : 'before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-sm before:bg-accent'
                           )
-                        : 'text-ink hover:bg-accent-soft hover:text-accent'
+                        : 'font-medium text-ink-muted hover:bg-surface-subtle hover:text-ink'
                     )
                   }
                 >
@@ -166,16 +169,18 @@ export function Sidebar({ open, setOpen, collapsed, onToggle }) {
                       <item.Icon
                         className={cn(
                           'shrink-0 transition-colors duration-150',
-                          isCollapsed ? 'h-5 w-5' : 'h-4 w-4',
-                          isActive ? 'text-accent' : 'text-muted-foreground group-hover:text-accent'
+                          isCollapsed ? 'h-[18px] w-[18px]' : 'h-4 w-4',
+                          isActive ? 'text-accent-ink' : 'text-ink-muted group-hover:text-ink'
                         )}
                       />
 
-                      {!isCollapsed && <span className="flex-1 truncate tracking-tight">{item.label}</span>}
+                      {!isCollapsed && (
+                        <span className="flex-1 truncate tracking-tight">{item.label}</span>
+                      )}
 
                       {/* Collapsed-rail tooltip */}
                       {isCollapsed && (
-                        <span className="pointer-events-none absolute left-full z-50 ml-3 hidden -translate-x-1 items-center gap-2 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink shadow-elevated opacity-0 transition-all duration-150 group-hover:flex group-hover:translate-x-0 group-hover:opacity-100">
+                        <span className="pointer-events-none absolute left-full z-50 ml-3 hidden -translate-x-1 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink shadow-elevated opacity-0 transition-all duration-150 group-hover:flex group-hover:translate-x-0 group-hover:opacity-100">
                           <span>{item.label}</span>
                           {isActive && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
                         </span>
@@ -188,29 +193,33 @@ export function Sidebar({ open, setOpen, collapsed, onToggle }) {
           ))}
         </nav>
 
-        {/* Staff footer */}
-        <div className="border-t border-line bg-canvas/60 p-2">
+        {/* Quiet staff footer */}
+        <div className="border-t border-line bg-surface-subtle/50 p-2.5">
           {!isCollapsed ? (
             <NavLink
               to="/profile"
-              className="m-2 flex items-center gap-2.5 rounded-md border border-line bg-surface p-3 shadow-xs transition-colors hover:border-accent/40 hover:bg-accent-soft/50"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2.5 rounded-lg border border-line bg-surface px-2.5 py-2 transition-colors hover:border-accent/40 hover:bg-accent-soft/40"
             >
-              <UserAvatar size="h-9 w-9 text-sm" />
+              <UserAvatar size="h-8 w-8 text-xs" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-bold text-ink">{staffName}</span>
-                <span className="block truncate text-[11px] capitalize text-muted-foreground">{staffRole}</span>
+                <span className="block truncate text-xs font-semibold text-ink">{staffName}</span>
+                <span className="block truncate text-[11px] capitalize text-ink-muted">
+                  {staffRole}
+                </span>
               </span>
             </NavLink>
           ) : (
-            <div className="group relative my-2 flex justify-center">
+            <div className="group relative flex justify-center">
               <NavLink
                 to="/profile"
+                onClick={() => setOpen(false)}
                 aria-label="Open profile"
-                className="flex h-10 w-10 items-center justify-center rounded-md border border-line bg-surface shadow-xs transition-colors hover:border-accent/40 hover:bg-accent-soft/50"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface transition-colors hover:border-accent/40 hover:bg-accent-soft/40"
               >
-                <UserAvatar size="h-10 w-10 text-sm" bare={true} />
+                <UserAvatar size="h-10 w-10 text-xs" bare={true} />
               </NavLink>
-              <span className="pointer-events-none absolute left-full z-50 ml-3 hidden -translate-x-1 items-center whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink shadow-elevated opacity-0 transition-all duration-150 group-hover:flex group-hover:translate-x-0 group-hover:opacity-100">
+              <span className="pointer-events-none absolute left-full z-50 ml-3 hidden -translate-x-1 items-center whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink shadow-elevated opacity-0 transition-all duration-150 group-hover:flex group-hover:translate-x-0 group-hover:opacity-100">
                 {staffName}
               </span>
             </div>

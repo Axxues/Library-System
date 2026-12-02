@@ -13,19 +13,34 @@ import Lookup from './pages/Lookup.jsx';
 import Profile from './pages/Profile.jsx';
 import Settings from './pages/Settings.jsx';
 import { Layout } from './layouts/Layout.jsx';
+
 const gated = (el) => (localStorage.getItem('token') ? el : <Navigate to="/login" />);
+
 function logout(nav) {
   localStorage.removeItem('token');
   localStorage.removeItem('staff');
-  if (nav) nav('/login'); else location.href = '/login';
+  if (nav) nav('/login');
+  else location.href = '/login';
 }
+
 function Footer() {
-  return <div className="pt-6 text-center text-xs font-semibold text-muted-foreground">Sto. Tomas Municipal Library · Dual-QR Circulation System</div>;
+  return (
+    <footer className="pb-2 pt-8 text-center text-xs text-ink-muted">
+      Sto. Tomas Municipal Library · Dual-QR Circulation System
+    </footer>
+  );
 }
+
 const page = (el) => gated(<>{el}<Footer /></>);
+
 export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light');
-  useEffect(() => { document.documentElement.classList.toggle('dark', theme === 'dark'); localStorage.setItem('theme', theme); }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    localStorage.setItem('theme', theme);
+  }, [theme]);
+
   return (
     <BrowserRouter>
       <Routes>
