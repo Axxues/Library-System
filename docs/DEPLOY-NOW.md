@@ -55,20 +55,44 @@ cd server
 
 export DB_HOST='gateway01.ap-southeast-1.prod.aws.tidbcloud.com'
 export DB_PORT=4000
-export DB_USER='3pTAoNNegb47Uc8.root'      # include the prefix
+Run this on your own machine, from the repo. Use a real terminal, not PowerShell ISE. The lines
+starting with `#` are comments — do not type them.
+
+```bash
+cd server
+
+# TiDB gives every cluster a database called `test`. This guide uses `librarydb`,
+# which the script creates if it is missing. Whatever name you pick here must match
+# DB_NAME on Render in Phase 2.
+export DB_HOST='gateway01.ap-southeast-1.prod.aws.tidbcloud.com'
+export DB_PORT=4000
+export DB_USER='3pTAoNNegb47Uc8.root'
 export DB_PASSWORD='the-generated-password'
 export DB_NAME=librarydb
-export DB_SSL=required                      # TiDB refuses plaintext
-export DB_ADMIN_USER="$DB_USER"             # bootstrap needs DDL rights
-export DB_ADMIN_PASSWORD="$DB_PASSWORD"
+export DB_SSL=required
 
 node scripts/bootstrap-cloud.js --seed
 ```
 
 On Windows `cmd`, use `set VAR=value` instead of `export`. On PowerShell, `$env:DB_HOST='...'`.
 
+**No `DB_ADMIN_USER` / `DB_ADMIN_PASSWORD` needed.** Those two exist for the library PC, where
+`.env` runs as a limited account that may only SELECT/INSERT/UPDATE. On TiDB your `<prefix>.root` user
+already has full rights, so the script falls back to `DB_USER` on its own.
+
 `--seed` loads the 5 demo books and the two demo accounts, so you have something to click. Drop it if
 you would rather start empty.
+
+### Where each value comes from
+
+| Variable | Where to find it |
+|---|---|
+| `DB_HOST` | TiDB console → your cluster → **Connect** → *Host* |
+| `DB_PORT` | same dialog, `4000` (not 3306) |
+| `DB_USER` | same dialog — `<prefix>.root`, prefix included |
+| `DB_PASSWORD` | **Generate password** in that dialog; it is shown once |
+| `DB_NAME` | **you choose this.** Run `SHOW DATABASES;` in the TiDB **SQL Editor** — a fresh cluster has `test` and `information_schema`. Either use `test`, or create your own with `CREATE DATABASE librarydb CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;` |
+| `DB_SSL` | always `required` for TiDB |
 
 **Expected output:**
 
