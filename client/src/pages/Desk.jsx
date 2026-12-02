@@ -17,7 +17,9 @@ import {
 } from 'lucide-react';
 import { api } from '../api.js';
 import { cn } from '../lib/cn.js';
+import { withBusyRetry } from '../lib/busy-retry.js';
 import { Badge } from '../components/ui/badge.jsx';
+import { BusyBanner } from '../components/ui/busy-banner.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { EmptyState } from '../components/ui/empty-state.jsx';
@@ -176,79 +178,33 @@ export default function Desk() {
   const [popular, setPopular] = useState([]);
   const [quickReturnBusy, setQuickReturnBusy] = useState(null);
 
+  const [dataState, setDataState] = useState(null); // null | 'retrying' | 'failed'
+  const [loaded, setLoaded] = useState(false);
+
+  // Figures are aggregated by the server over ALL loans (the old client-side sums only saw
+  // the newest 500). A busy server is retried automatically; zeros are never shown as data.
   const fetchDashboardData = useCallback(() => {
-    Promise.all([
-      api('/api/catalog'),
-      api('/api/loans?status=active'),
-      api('/api/loans?status=overdue'),
-      api('/api/loans'),
-    ])
-      .then(([cat, active, od, all]) => {
-        const catalogRows = Array.isArray(cat) ? cat : [];
-        const copies = catalogRows.length;
-        const avail = catalogRows.filter((bb) => bb.status === 'Available').length;
-        const titles = new Set(catalogRows.map((b) => b.id)).size;
-        const odList = Array.isArray(od) ? od : [];
-        const activeList = Array.isArray(active) ? active : [];
-        const loans = Array.isArray(all) ? all : [];
-
+    withBusyRetry(() => api('/api/stats/overview'), { onBusy: () => setDataState('retrying') })
+      .then((o) => {
         setStats({
-          books: titles,
-          active: activeList.length,
-          overdue: odList.length,
-          copies,
-          avail,
-          odPatrons: new Set(odList.map((l) => l.patronCode)).size,
+          books: o.catalog.titles,
+          active: o.loans.active,
+          overdue: o.loans.overdue,
+          copies: o.catalog.copies,
+          avail: o.catalog.available,
+          odPatrons: o.loans.overduePatrons,
         });
-
-        setRecent(loans.slice(0, 6));
-
-        const months = last8();
-        const buckets = Object.fromEntries(months.map((m) => [m.key, 0]));
-        const genreCount = {};
-        const titleCount = {};
-        const titleMeta = {};
-        const readerCount = {};
-
-        loans.forEach((l) => {
-          const d = new Date(l.checkoutAt);
-          const k = `${d.getFullYear()}-${d.getMonth()}`;
-          if (k in buckets) buckets[k]++;
-          if (l.genre) genreCount[l.genre] = (genreCount[l.genre] || 0) + 1;
-          if (l.title) {
-            titleCount[l.title] = (titleCount[l.title] || 0) + 1;
-            if (!titleMeta[l.title]) {
-              titleMeta[l.title] = { genre: l.genre, coverUrl: l.coverUrl };
-            }
-          }
-          if (l.patronCode) readerCount[l.patronCode] = (readerCount[l.patronCode] || 0) + 1;
-        });
-
-        const top = (m) => Object.entries(m).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
-        setTrend(months.map((m) => ({ ...m, n: buckets[m.key] })));
-        setInsights({
-          genre: top(genreCount),
-          title: top(titleCount),
-          reader: top(readerCount),
-        });
-
-        setOverdue(odList.slice(0, 4));
-        setPopular(
-          Object.entries(titleCount)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 3)
-            .map(([title, n]) => ({
-              title,
-              n,
-              genre: titleMeta[title]?.genre,
-              coverUrl: titleMeta[title]?.coverUrl,
-            }))
-        );
+        setRecent(o.recent);
+        setTrend(last8().map((m) => ({ ...m, n: o.trend.find((t) => t.key === m.key)?.n || 0 })));
+        setInsights(o.insights);
+        setOverdue(o.overdue);
+        setPopular(o.popular);
+        setLoaded(true);
+        setDataState(null);
       })
-      .catch(() => {})
+      .catch(() => setDataState('failed'))
       .finally(() => setLoading(false));
   }, []);
-
   useEffect(() => {
     fetchDashboardData();
   }, [fetchDashboardData]);
@@ -344,7 +300,9 @@ export default function Desk() {
         }
       />
 
-      {loading ? (
+      <BusyBanner state={dataState} onRetry={() => { setDataState('retrying'); fetchDashboardData(); }} />
+
+      {loading || !loaded ? (
         <DeskSkeleton />
       ) : (
         <>
@@ -356,12 +314,6 @@ export default function Desk() {
               value={stats.books}
               icon={BookOpen}
               iconColor="primary"
-              subtitle={`${stats.avail ?? 0} of ${stats.copies ?? 0} copies on shelf`}
-              progress={{
-                percent: stats.copies > 0 ? (stats.avail / stats.copies) * 100 : 0,
-                label: 'On-shelf ratio',
-                colorClass: 'bg-accent',
-              }}
               onClick={() => openDrawer('catalog')}
             />
             <MetricCard
@@ -370,11 +322,6 @@ export default function Desk() {
               value={stats.active}
               icon={ClipboardList}
               iconColor="emerald"
-              subtitle={
-                insights.title !== '—'
-                  ? `Top borrowed: "${insights.title}"`
-                  : 'No active loans currently'
-              }
               trend={{ positive: true, text: 'Live circulation' }}
               onClick={() => openDrawer('active')}
             />
@@ -384,7 +331,6 @@ export default function Desk() {
               value={stats.overdue}
               icon={AlertTriangle}
               iconColor={stats.overdue > 0 ? 'rose' : 'amber'}
-              subtitle={`${stats.odPatrons ?? 0} patron(s) past due`}
               trend={{
                 positive: stats.overdue === 0,
                 text: stats.overdue > 0 ? 'Requires action' : 'All clear',
@@ -397,11 +343,6 @@ export default function Desk() {
               value={totalTrendCheckouts}
               icon={Activity}
               iconColor="blue"
-              subtitle={
-                rawMax > 0
-                  ? `Peak activity: ${peakMonth} (${rawMax} ${rawMax === 1 ? 'loan' : 'loans'})`
-                  : 'No checkouts recorded yet'
-              }
               trend={{ positive: true, text: '8-month velocity' }}
               onClick={() => openDrawer('volume')}
             />

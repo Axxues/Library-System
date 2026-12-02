@@ -133,7 +133,7 @@ export function Navbar({
             {theme === 'dark' ? (
               <Sun className="h-4 w-4 text-warning-ink" />
             ) : (
-              <Moon className="h-4 w-4" />
+              <Moon className="h-4 w-4 text-warning-ink" />
             )}
           </button>
         </div>
@@ -161,10 +161,10 @@ export function Navbar({
             <Link
               to="/manual"
               aria-label="User manual"
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-subtle sm:px-3"
+              title="User manual"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink transition-colors hover:bg-surface-subtle"
             >
-              <BookOpen className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-              <span className="hidden sm:inline">User Manual</span>
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
             </Link>
           )}
 

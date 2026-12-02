@@ -35,18 +35,28 @@ test('empty and malformed login bodies are JSON 400s, not stack traces', async (
   assert.match(malformed.headers.get('content-type') || '', /application\/json/);
 });
 
-test('staff tokens can register patrons but not write catalog or conditions', async () => {
+test('staff tokens can register patrons and add books but not write conditions', async () => {
   const token = await staffToken();
   const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
   const book = await fetch(BASE + '/api/catalog', { method: 'POST', headers: H, body: JSON.stringify({ title: 'Nope', author: 'QA', genre: 'Test', copies: 1 }) });
-  assert.strictEqual(book.status, 403);
-  const patron = await fetch(BASE + '/api/patrons', { method: 'POST', headers: H, body: JSON.stringify({ firstName: 'OnlyFirst' }) });
-  assert.strictEqual(patron.status, 400); // past the role gate, rejected by validation
-  const condition = await fetch(BASE + '/api/copies/B-COPY-001/condition', { method: 'PATCH', headers: H, body: JSON.stringify({ condition: 'Worn' }) });
-  assert.strictEqual(condition.status, 403);
-  // Circulation is a staff workflow and must not be blocked by the role gate.
-  const circ = await fetch(BASE + '/api/circulation', { method: 'POST', headers: H, body: JSON.stringify({ action: 'bogus' }) });
-  assert.strictEqual(circ.status, 400);
+  assert.strictEqual(book.status, 200);
+  const created = await book.json();
+  const pool = await getPool();
+  try {
+    assert.ok(created.book && created.book.id, 'staff-created book is returned');
+    const patron = await fetch(BASE + '/api/patrons', { method: 'POST', headers: H, body: JSON.stringify({ firstName: 'OnlyFirst' }) });
+    assert.strictEqual(patron.status, 400); // past the role gate, rejected by validation
+    const condition = await fetch(BASE + '/api/copies/B-COPY-001/condition', { method: 'PATCH', headers: H, body: JSON.stringify({ condition: 'Worn' }) });
+    assert.strictEqual(condition.status, 403);
+    // Circulation is a staff workflow and must not be blocked by the role gate.
+    const circ = await fetch(BASE + '/api/circulation', { method: 'POST', headers: H, body: JSON.stringify({ action: 'bogus' }) });
+    assert.strictEqual(circ.status, 400);
+  } finally {
+    if (created.book && created.book.id) {
+      await pool.query('DELETE FROM BookCopies WHERE bookId=?', [created.book.id]);
+      await pool.query('DELETE FROM Books WHERE id=?', [created.book.id]);
+    }
+  }
 });
 
 test('changing a password revokes older tokens and returns a usable one', async () => {

@@ -56,6 +56,7 @@ export default function App() {
           <Route path="/patrons" element={page(<Patrons />)} />
           <Route path="/loans" element={page(<Loans />)} />
           <Route path="/lookup" element={<><Lookup /><Footer /></>} />
+          <Route path="/public-books" element={<><Lookup /><Footer /></>} />
           <Route path="/profile" element={page(<Profile />)} />
           <Route path="/settings" element={page(<Settings />)} />
           <Route path="/manual" element={page(<Manual />)} />

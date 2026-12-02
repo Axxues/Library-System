@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -11,7 +11,9 @@ import {
 } from 'lucide-react';
 import { api } from '../api.js';
 import { cn } from '../lib/cn.js';
+import { withBusyRetry } from '../lib/busy-retry.js';
 import { Badge } from '../components/ui/badge.jsx';
+import { BusyBanner } from '../components/ui/busy-banner.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
@@ -124,68 +126,81 @@ function LoansTableSkeleton() {
   );
 }
 
+const PAGE_SIZE = 100;
+
 export default function Loans() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [f, setF] = useState('');
   const [q, setQ] = useState('');
-  const [counts, setCounts] = useState({ all: 0, active: 0, overdue: 0, returned: 0 });
+  const [debouncedQ, setDebouncedQ] = useState('');
+  const [counts, setCounts] = useState(null);
+  const [dataState, setDataState] = useState(null); // null | 'retrying' | 'failed'
   const [actionBusy, setActionBusy] = useState(null);
   const [notice, setNotice] = useState(null);
   const [detailLoan, setDetailLoan] = useState(null);
   const [patronMap, setPatronMap] = useState({});
   const nameFor = (l) => l?.patronName || patronMap[l?.patronCode] || l?.patronCode;
 
-  const fetchLoans = (status) => {
-    let url = '/api/loans';
-    if (status === 'active') url = '/api/loans?status=active';
-    else if (status === 'overdue') url = '/api/loans?status=overdue';
-
-    return api(url)
+  // One page at a time, filtered and searched by the server so results are complete at any size.
+  const fetchLoans = (status, search, offset = 0) => {
+    const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
+    if (status) params.set('status', status);
+    if (search) params.set('q', search);
+    return withBusyRetry(() => api(`/api/loans?${params}`), { onBusy: () => setDataState('retrying') })
       .then((d) => {
-        if (Array.isArray(d)) {
-          setRows(status === 'returned' ? d.filter((l) => Boolean(l.returnAt)) : d);
-        }
+        const page = Array.isArray(d) ? d : [];
+        setRows((prev) => (offset === 0 ? page : [...prev, ...page]));
+        setHasMore(page.length === PAGE_SIZE);
         setF(status);
+        setDataState(null);
       })
-      .catch(() => {});
+      .catch(() => setDataState('failed'));
   };
 
-  const load = (status) => {
+  const load = (status, search = debouncedQ) => {
     setLoading(true);
-    fetchLoans(status).finally(() => setLoading(false));
+    return fetchLoans(status, search).finally(() => setLoading(false));
+  };
+
+  const loadMore = () => {
+    setLoadingMore(true);
+    fetchLoans(f, debouncedQ, rows.length).finally(() => setLoadingMore(false));
   };
 
   const refreshCounts = () => {
-    Promise.all([
-      api('/api/loans'),
-      api('/api/loans?status=active'),
-      api('/api/loans?status=overdue'),
-    ])
-      .then(([all, active, od]) => {
-        const allList = Array.isArray(all) ? all : [];
-        const activeList = Array.isArray(active) ? active : [];
-        const odList = Array.isArray(od) ? od : [];
-        setCounts({
-          all: allList.length,
-          active: activeList.length,
-          overdue: odList.length,
-          returned: allList.filter((l) => Boolean(l.returnAt)).length,
-        });
-      })
+    withBusyRetry(() => api('/api/loans/summary'))
+      .then(setCounts)
       .catch(() => {});
   };
 
   useEffect(() => {
-    fetchLoans('').finally(() => setLoading(false));
+    fetchLoans('', '').finally(() => setLoading(false));
     refreshCounts();
     api('/api/patrons')
       .then((d) => {
         if (Array.isArray(d)) setPatronMap(Object.fromEntries(d.map((p) => [p.code, p.name])));
       })
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const firstSearch = useRef(true);
+  useEffect(() => {
+    if (firstSearch.current) {
+      firstSearch.current = false;
+      return;
+    }
+    load(f, debouncedQ);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedQ]);
   // One-click check-in: the button closes the loan immediately, then the tab counts refresh.
   const handleReturn = async (loan) => {
     if (!loan.patronCode || !loan.copyCode) return;
@@ -215,10 +230,7 @@ export default function Loans() {
     load(status);
   };
 
-  const list = rows.filter((l) => {
-    const searchString = `${l.patronCode || ''} ${l.patronName || ''} ${patronMap[l.patronCode] || ''} ${l.title || ''} ${l.copyCode || ''}`.toLowerCase();
-    return searchString.includes(q.toLowerCase());
-  });
+  const list = rows;
 
   return (
     <div className="space-y-6 text-ink">
@@ -226,7 +238,7 @@ export default function Loans() {
         context="Circulation activity & tracking"
         title="Borrowing activity log"
         description="Monitor circulation records, watch approaching due dates, and check in returned copies in one click."
-        badge={<Badge variant="neutral"><span className="tabular-nums">{counts.all}</span> records</Badge>}
+        badge={<Badge variant="neutral"><span className="tabular-nums">{counts ? counts.all : '\u2014'}</span> records</Badge>}
       />
 
       {/* Unified toolbar: segmented filter pill tabs with live counts + search */}
@@ -239,7 +251,7 @@ export default function Loans() {
           >
             {TABS.map((tab) => {
               const active = f === tab.key;
-              const count = counts[tab.key || 'all'] || 0;
+              const count = counts ? counts[tab.key || 'all'] : '\u2014';
               return (
                 <button
                   key={tab.key || 'all'}
@@ -313,6 +325,8 @@ export default function Loans() {
           <span>{notice.text}</span>
         </div>
       )}
+
+      <BusyBanner state={dataState} onRetry={() => { load(f); refreshCounts(); }} />
 
       {/* Full-width hairline ledger table */}
       <div className="animate-fade-in overflow-hidden rounded-xl border border-line bg-surface">
@@ -416,6 +430,8 @@ export default function Loans() {
               })}
             </TableBody>
           </Table>
+        ) : dataState ? (
+          <div className="p-6 text-center text-xs text-ink-muted">Records are not available right now.</div>
         ) : (
           <div className="p-4 sm:p-6">
             <EmptyState
@@ -431,6 +447,14 @@ export default function Loans() {
           </div>
         )}
       </div>
+
+      {hasMore && !loading && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Loading...' : 'Show more'}
+          </Button>
+        </div>
+      )}
 
       {/* Loan Detail Dialog */}
       <Dialog open={!!detailLoan} onClose={() => setDetailLoan(null)}>

@@ -34,7 +34,12 @@ async function buildRecs(tx, patronId, scannedBookId) {
   const popMap = Object.fromEntries(pop.map((x) => [x.id, x.n]));
   // Keep the co-borrow/popularity SQL above: recommendWithModel uses it for the
   // baseline fallback when the artifact is missing or has no vector for a patron.
-  const ids = recommendWithModel({ patronId, scannedBookId, catalog: cat, historyIds: hist, model: getModel(), k: 5, coBorrow: coMap, popularity: popMap });
+  // Only titles with a copy on the shelf are worth putting on a receipt (thesis: top available titles).
+  // The scanned title stays in the catalog passed to the ranker so its author/genre still shape the scores.
+  const [avail] = await tx.conn.query('SELECT bookId, SUM(status=\'Available\') AS available FROM BookCopies GROUP BY bookId');
+  const availableIds = new Set(avail.filter((r) => Number(r.available) > 0).map((r) => r.bookId));
+  const candidates = cat.filter((b) => availableIds.has(b.id) || b.id === scannedBookId);
+  const ids = recommendWithModel({ patronId, scannedBookId, catalog: candidates, historyIds: hist, model: getModel(), k: 5, coBorrow: coMap, popularity: popMap });
   // Return the metadata the UI needs to label a recommendation. Without author
   // and genre the Lookup panel falls back to "Staff pick", which mislabels an
   // algorithmic result as a human-curated one.

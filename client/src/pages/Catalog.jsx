@@ -9,7 +9,6 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api.js';
-import { isAdmin } from '../lib/session.js';
 import { cn } from '../lib/cn.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
@@ -137,7 +136,6 @@ function groupByTitle(items) {
 
 export default function Catalog() {
   const navigate = useNavigate();
-  const admin = isAdmin();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
@@ -210,12 +208,10 @@ export default function Catalog() {
           </Badge>
         }
         actions={
-          admin ? (
-            <Button onClick={() => navigate('/catalog/new')}>
-              <Plus className="size-4" aria-hidden="true" />
-              Add book
-            </Button>
-          ) : null
+          <Button onClick={() => navigate('/catalog/new')}>
+            <Plus className="size-4" aria-hidden="true" />
+            Add book
+          </Button>
         }
       />
 

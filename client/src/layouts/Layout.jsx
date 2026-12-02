@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Navbar } from './Navbar.jsx';
 import { Sidebar } from './Sidebar.jsx';
+import { PublicHeader } from '../components/public-header.jsx';
 
 export function Layout({ theme, setTheme, onLogout }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -21,14 +22,18 @@ export function Layout({ theme, setTheme, onLogout }) {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink selection:bg-accent-soft selection:text-ink">
-      <Navbar
-        sidebarOpen={sidebarOpen}
-        setSidebarOpen={setSidebarOpen}
-        theme={theme}
-        setTheme={setTheme}
-        onLogout={onLogout}
-        kioskMode={kioskMode}
-      />
+      {kioskMode ? (
+        <PublicHeader theme={theme} setTheme={setTheme} />
+      ) : (
+        <Navbar
+          sidebarOpen={sidebarOpen}
+          setSidebarOpen={setSidebarOpen}
+          theme={theme}
+          setTheme={setTheme}
+          onLogout={onLogout}
+          kioskMode={kioskMode}
+        />
+      )}
       <div className="relative flex min-w-0 flex-1 overflow-hidden pt-14">
         {!kioskMode && (
           <Sidebar

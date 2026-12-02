@@ -48,6 +48,10 @@ async function circulate({ patronCode, copyCode, action }) {
         const [loans] = await tx.conn.query('SELECT * FROM Loans WHERE id=?', [r.insertId]);
         loan = loans[0];
       } else {
+        // Same lock order as checkout (copy row, then patron row). Without the patron lock a return
+        // and a checkout for the same patron take index-range locks on that patron's loans in
+        // opposite order and deadlock under concurrency.
+        await tx.conn.query('SELECT id FROM Patrons WHERE id=? FOR UPDATE', [p.id]);
         const [r] = await tx.conn.query(
           'SELECT * FROM Loans WHERE patronId=? AND copyId=? AND returnAt IS NULL ORDER BY checkoutAt DESC LIMIT 1 FOR UPDATE',
           [p.id, cp.id]
@@ -77,13 +81,13 @@ async function circulate({ patronCode, copyCode, action }) {
 
   // Deadlocks are transient under contention; retry the whole transaction so
   // clients get a deterministic result instead of a generic 400.
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 5; attempt++) {
     try {
       return await attemptCirculation();
     } catch (e) {
       const retryable = e.code === 'ER_LOCK_DEADLOCK' || e.code === 'ER_LOCK_WAIT_TIMEOUT';
-      if (retryable && attempt < 3) {
-        await new Promise((resolve) => setTimeout(resolve, 5 * attempt));
+      if (retryable && attempt < 5) {
+        await new Promise((resolve) => setTimeout(resolve, 5 * attempt + Math.random() * 20));
         continue;
       }
       throw e;

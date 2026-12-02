@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   BookOpen,
@@ -12,7 +12,6 @@ import {
 import { api, API_BASE } from '../api.js';
 import { fileToCoverDataUrl } from '../cover.jsx';
 import { cn } from '../lib/cn.js';
-import { isAdmin } from '../lib/session.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
 import { Button } from '../components/ui/button.jsx';
@@ -46,8 +45,6 @@ export default function AddBook() {
   const [result, setResult] = useState(null);
   const [cover, setCover] = useState(null);
   const [coverBusy, setCoverBusy] = useState(false);
-
-  if (!isAdmin()) return <Navigate to="/catalog" replace />;
 
   const onCoverFile = async (f) => {
     if (!f) return;

@@ -16,4 +16,10 @@ function publicError(e) {
   return 'request failed';
 }
 
-module.exports = { publicError };
+// The pool's bounded queue (db.js queueLimit) rejects with ER_POOL_QUEUE_LIMIT when full.
+// That is back-pressure: callers answer 503 so clients retry instead of failing hard.
+function isPoolBusy(e) {
+  return Boolean(e && (e.code === 'ER_POOL_QUEUE_LIMIT' || /queue limit/i.test(String(e.message || ''))));
+}
+
+module.exports = { publicError, isPoolBusy };

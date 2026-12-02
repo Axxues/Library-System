@@ -1,20 +1,16 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { API_BASE } from '../api';
 import {
   AlertCircle,
-  ArrowRight,
-  BookOpen,
   Eye,
   EyeOff,
   KeyRound,
   Lock,
-  Moon,
   ShieldCheck,
-  Sun,
   User,
 } from 'lucide-react';
 import { BrandLogo } from '../components/brand-logo.jsx';
+import { PublicHeader } from '../components/public-header.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Field } from '../components/ui/field.jsx';
 import { Input } from '../components/ui/input.jsx';
@@ -93,72 +89,11 @@ export default function Login({ theme, setTheme }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-surface text-ink selection:bg-accent-soft">
-      {/* Slim institutional header */}
-      <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur-md">
-        <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <BrandLogo className="size-9 shrink-0" />
-            <div className="min-w-0 leading-tight">
-              <p className="truncate font-display text-sm font-bold tracking-tight text-ink">
-                Sto. Tomas Library
-              </p>
-              <p className="truncate text-[11px] text-ink-muted">
-                Municipality of Sto. Tomas · Dual-QR Circulation
-              </p>
-            </div>
-          </div>
-
-          <nav className="hidden items-center gap-6 text-sm font-medium text-ink-muted md:flex">
-            <Link
-              to="/public-books"
-              className="transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 rounded-sm"
-            >
-              Public Books
-            </Link>
-            <Link
-              to="/lookup"
-              className="transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 rounded-sm"
-            >
-              Borrower Pass
-            </Link>
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <Link
-              to="/public-books"
-              className="hidden h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:inline-flex"
-            >
-              <BookOpen className="size-3.5 text-ink-muted" aria-hidden="true" />
-              Browse Public Books
-            </Link>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              aria-label="Toggle theme"
-            >
-              {theme === 'light' ? (
-                <Moon className="size-4" />
-              ) : (
-                <Sun className="size-4 text-accent-ink" />
-              )}
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => usernameInputRef.current?.focus()}
-              className="border-accent/40 bg-accent-soft/60 text-accent-ink hover:bg-accent-soft"
-            >
-              Staff sign in
-            </Button>
-          </div>
-        </div>
-      </header>
+      <PublicHeader
+        theme={theme}
+        setTheme={setTheme}
+        onStaffSignIn={() => usernameInputRef.current?.focus()}
+      />
 
       {/* Full-bleed asymmetric split */}
       <main className="grid flex-1 lg:grid-cols-[1.25fr_1fr]">
@@ -281,22 +216,42 @@ export default function Login({ theme, setTheme }) {
                   {busy ? 'Signing in…' : 'Sign in'}
                 </Button>
 
-                <div className="border-t border-line pt-4">
-                  <div className="flex items-center justify-between gap-2 text-xs text-ink-muted mb-2">
-                    <span>Demo desk access</span>
-                    <span className="font-mono text-[11px]">staff1</span>
+                <div className="space-y-3 border-t border-line pt-4">
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
+                      <span>Demo desk access</span>
+                      <span className="font-mono text-[11px]">staff1</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => go({ username: 'staff1', password: 'staff123' })}
+                      disabled={busy}
+                      className="w-full"
+                    >
+                      <KeyRound className="size-3.5 text-accent-ink" aria-hidden="true" />
+                      Fill &amp; sign in with test staff account
+                    </Button>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => go({ username: 'staff1', password: 'staff123' })}
-                    disabled={busy}
-                    className="w-full"
-                  >
-                    <KeyRound className="size-3.5 text-accent-ink" aria-hidden="true" />
-                    Fill &amp; sign in with test staff account
-                  </Button>
+
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
+                      <span>Demo admin access</span>
+                      <span className="font-mono text-[11px]">admin</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => go({ username: 'admin', password: 'admin123' })}
+                      disabled={busy}
+                      className="w-full"
+                    >
+                      <ShieldCheck className="size-3.5 text-accent-ink" aria-hidden="true" />
+                      Fill &amp; sign in with test admin account
+                    </Button>
+                  </div>
                 </div>
               </form>
             ) : (
@@ -354,17 +309,6 @@ export default function Login({ theme, setTheme }) {
                 </Button>
               </div>
             )}
-          </div>
-
-          <div className="mt-6 w-full border-t border-line pt-5 text-center">
-            <p className="text-xs text-ink-muted mb-2.5">Not a staff member?</p>
-            <Link
-              to="/public-books"
-              className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface-subtle px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-subtle/80 hover:text-accent-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
-            >
-              <span>Browse public books</span>
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
           </div>
 
           <footer className="pt-8 text-center text-[11px] leading-relaxed text-ink-muted">

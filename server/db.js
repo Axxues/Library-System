@@ -15,10 +15,10 @@ function getPool() {
     charset: 'utf8mb4',
     namedPlaceholders: false,
     waitForConnections: true,
-    connectionLimit: 10,
+    connectionLimit: 25,
     // Bounded queue: extra requests fail fast instead of piling up behind a
     // long lock and stalling unrelated reads indefinitely.
-    queueLimit: 20,
+    queueLimit: 100,
     connectTimeout: 10000,
     enableKeepAlive: true,
   });

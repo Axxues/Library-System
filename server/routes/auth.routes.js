@@ -11,7 +11,7 @@ const totpLimiter = createRateLimiter({ windowMs: 60_000, max: 20, message: 'too
 
 router.post('/login', loginLimiter, async (req, res) => {
   const { username, password } = req.body || {};
-  if (!username || !password) return res.status(400).json({ error: 'username and password required' });
+  if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) return res.status(400).json({ error: 'username and password required' });
   if (loginFailures.blocked(req)) {
     res.set('Retry-After', '900');
     return res.status(429).json({ error: 'too many failed attempts, try again later' });

@@ -1,11 +1,17 @@
-const router = require('express').Router();
+﻿const router = require('express').Router();
 const auth = require('../middleware/auth');
-const { getPool } = require('../db');
+const { listLoans, loanSummary } = require('../services/loans.service');
 
 // A bounded page keeps a long-lived library from dumping its whole loan table
-// into one response. Callers can page with ?limit=&offset=.
+// into one response. Callers page with ?limit=&offset= and filter with ?status=&q=.
 const DEFAULT_LIMIT = 500;
 const MAX_LIMIT = 1000;
+const MAX_Q = 100;
+
+// Exact totals for the tab badges, independent of the page size.
+router.get('/summary', auth, async (req, res) => {
+  res.json(await loanSummary());
+});
 
 router.get('/', auth, async (req, res) => {
   const rawLimit = Number(req.query.limit ?? DEFAULT_LIMIT);
@@ -14,14 +20,9 @@ router.get('/', auth, async (req, res) => {
     return res.status(400).json({ error: `limit must be 1-${MAX_LIMIT}` });
   }
   if (!Number.isInteger(rawOffset) || rawOffset < 0) return res.status(400).json({ error: 'offset must be 0 or more' });
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, MAX_Q) : '';
 
-  const pool = await getPool();
-  const where = req.query.status === 'overdue' ? 'WHERE l.returnAt IS NULL AND l.dueAt < NOW()' : req.query.status === 'active' ? 'WHERE l.returnAt IS NULL' : '';
-  const [rows] = await pool.query(
-    `SELECT l.*, p.code AS patronCode, p.name AS patronName, c.copyCode, b.id AS bookId, b.title, b.genre FROM Loans l JOIN Patrons p ON p.id=l.patronId JOIN BookCopies c ON c.id=l.copyId JOIN Books b ON b.id=c.bookId ${where} ORDER BY l.checkoutAt DESC LIMIT ? OFFSET ?`,
-    [rawLimit, rawOffset]
-  );
-  res.json(rows);
+  res.json(await listLoans({ status: req.query.status, q, limit: rawLimit, offset: rawOffset }));
 });
 
 module.exports = router;

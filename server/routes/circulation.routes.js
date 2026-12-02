@@ -1,17 +1,13 @@
 const router = require('express').Router();
 const auth = require('../middleware/auth');
-const { publicError } = require('../errors');
+const { publicError, isPoolBusy } = require('../errors');
 const { circulate } = require('../services/circulation.service');
 const { maybeRetrain } = require('../ml/training');
-
-function isPoolBusy(e) {
-  return e && (e.code === 'ER_POOL_QUEUE_LIMIT' || /queue limit/i.test(String(e.message || '')));
-}
 
 router.post('/', auth, async (req, res) => {
   const { patronCode, copyCode, action } = req.body || {};
   if (action !== 'checkout' && action !== 'return') return res.status(400).json({ error: 'unknown action' });
-  if (!patronCode || !copyCode) return res.status(400).json({ error: 'patronCode and copyCode required' });
+  if (typeof patronCode !== 'string' || typeof copyCode !== 'string' || !patronCode || !copyCode) return res.status(400).json({ error: 'patronCode and copyCode required' });
 
   try {
     const result = await circulate({ patronCode, copyCode, action });
@@ -23,7 +19,9 @@ router.post('/', auth, async (req, res) => {
     }
   } catch (e) {
     if (isPoolBusy(e)) return res.status(503).json({ error: 'server busy, try again' });
-    res.status(400).json({ error: publicError(e) });
+    // Only known application errors are the client's fault; anything else is ours.
+    const message = publicError(e);
+    res.status(message === 'request failed' ? 500 : 400).json({ error: message });
   }
 });
 

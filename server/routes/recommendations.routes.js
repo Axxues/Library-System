@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { publicError } = require('../errors');
+const { publicError, isPoolBusy } = require('../errors');
 const { getPatronRecommendations } = require('../services/recommendations.service');
 const { createRateLimiter } = require('../middleware/rate-limit');
 
@@ -12,6 +12,7 @@ router.get('/:code/recommendations', kioskLimiter, async (req, res) => {
     res.json(await getPatronRecommendations(req.params.code));
   } catch (e) {
     if (e && e.message === 'unknown patron') return res.status(404).json({ error: 'unknown patron' });
+    if (isPoolBusy(e)) return res.status(503).json({ error: 'server busy, try again' });
     res.status(500).json({ error: publicError(e) });
   }
 });
