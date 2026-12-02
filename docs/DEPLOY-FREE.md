@@ -255,6 +255,12 @@ books is a few megabytes. 512 MB is ample; the pool size is what would exhaust i
 
 ## Known limitations of this setup
 
+- **No schema rewrite is needed for TiDB.** The DDL in `server/db/schema.sql` applies unchanged, and
+  `bootstrap-cloud.js` is the only thing that touches it (dropping `CREATE DATABASE`/`USE`). Two
+  behaviours differ from MariaDB and both are already handled: the schema pins
+  `COLLATE=utf8mb4_general_ci` so logins stay case-insensitive, and TiDB's disabled `CHECK`
+  constraints are harmless because nothing relies on them. See [PLATFORMS.md](PLATFORMS.md) for the
+  detail.
 - **Concurrent ID generation.** Patron and copy codes are generated with
   `SELECT MAX(...) ... FOR UPDATE`. TiDB does not implement gap locks the way InnoDB does, so two
   simultaneous registrations can both read the same maximum. The `UNIQUE` constraint on

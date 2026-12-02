@@ -69,14 +69,27 @@ This is the tightest constraint in the whole stack, because you specifically nee
 | **db4free.net** | 500 MB, MySQL 8 | Explicitly dev-only: no backups, may be deleted. A last resort for a 10-minute demo |
 | **Neon, Supabase** | Generous free tiers, but **PostgreSQL** | Would require porting every query. Not worth it for a thesis deadline |
 
-**Why TiDB over a real MySQL free tier:** TiDB is a protocol-compatible clone, not MySQL. It parses
-and accepts the schema unchanged, including `CHECK` constraints, but it **does not enforce
-`FOREIGN KEY`** and **does not implement gap locks**. This system generates patron and copy codes with
-`SELECT MAX(...) ... FOR UPDATE`, which relies on gap locking to serialise. On TiDB two simultaneous
-registrations can read the same maximum; the `UNIQUE` constraints turn that into a duplicate-key error
-rather than corrupt data. With one desk in use, it never happens. If you expect several staff
-registering patrons at the same instant, Oracle MySQL HeatWave is the free option that behaves
-exactly like the LAN MariaDB.
+**Why TiDB over a real MySQL free tier:** TiDB is a protocol-compatible clone, not MySQL. It accepts
+this schema unchanged, and two behaviours still differ from the LAN MariaDB — neither breaks the app,
+but both are worth knowing:
+
+- **Collation.** TiDB defaults `utf8mb4` to `utf8mb4_bin` (case-sensitive); MariaDB defaults to
+  `utf8mb4_general_ci` (case-insensitive). Without a fix, `WHERE username = ?` becomes case-sensitive
+  in production and `UNIQUE(username)` starts accepting `Admin` next to `admin`. `server/db/schema.sql`
+  now pins `COLLATE=utf8mb4_general_ci` on every table, so both behave identically.
+- **Gap locks.** TiDB has no gap locking, and this system generates patron and copy codes with
+  `SELECT MAX(...) ... FOR UPDATE`, which relies on it to serialise. Two simultaneous registrations can
+  read the same maximum; the `UNIQUE` constraints turn that into a retryable duplicate-key error rather
+  than corrupt data. With one desk in use it never happens. If several staff register patrons at the
+  same instant, Oracle MySQL HeatWave behaves exactly like the LAN MariaDB.
+
+Two things that are **not** a problem, contrary to the usual warnings:
+
+- `FOREIGN KEY` **is** enforced on TiDB from v6.6.0 (GA in v8.5.0), and TiDB Cloud Starter runs 8.x.
+- `CHECK` constraints are parsed but **disabled by default** (`tidb_enable_check_constraint = OFF`).
+  That is harmless here: `Users.role` is only ever inserted as a hardcoded `'staff'`, and
+  `BookCopies.condition` is validated in `copies.routes.js` before the update. Nothing depends on the
+  database rejecting those values.
 
 ## ML training — Python, minutes per week
 
