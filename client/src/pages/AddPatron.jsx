@@ -1,24 +1,39 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowLeft,
   CheckCircle2,
   Library,
   Printer,
   QrCode,
+  ShieldCheck,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { api, API_BASE } from '../api.js';
-import { cn } from '../lib/cn.js';
+import policy from '../../../shared/policy.json';
+import { isAdmin } from '../lib/session.js';
+import { BrandLogo } from '../components/brand-logo.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
+import { Field } from '../components/ui/field.jsx';
 import { Input } from '../components/ui/input.jsx';
+import { PageHeader } from '../components/ui/page-header.jsx';
+import { Panel, PanelHeader } from '../components/ui/panel.jsx';
 
 const EMPTY = {
-  firstName: '', middleName: '', lastName: '', email: '', contact: '', contact2: '',
-  addrStreet: '', addrBarangay: '', addrCity: '', addrProvince: '', addrPostal: '', avatar: null,
+  firstName: '',
+  middleName: '',
+  lastName: '',
+  email: '',
+  contact: '',
+  contact2: '',
+  addrStreet: '',
+  addrBarangay: '',
+  addrCity: '',
+  addrProvince: '',
+  addrPostal: '',
+  avatar: null,
 };
 
 function downscale(file) {
@@ -38,21 +53,6 @@ function downscale(file) {
   });
 }
 
-function Panel({ className, children }) {
-  return <section className={cn('min-w-0 rounded-md border border-line bg-surface p-5 shadow-card sm:p-6', className)}>{children}</section>;
-}
-
-function Field({ label, required, children, className }) {
-  return (
-    <div className={cn('space-y-1.5', className)}>
-      <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}{required && <span className="text-destructive"> *</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
-
 function initials(name) {
   const parts = String(name || 'P').trim().split(/\s+/).filter(Boolean);
   return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] || 'P')[0]).toUpperCase();
@@ -64,17 +64,25 @@ export default function AddPatron() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  if (!isAdmin()) return <Navigate to="/patrons" replace />;
+
+  const set = (k) => (e) => setF((prev) => ({ ...prev, [k]: e.target.value }));
 
   const pick = async (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
     try {
       const dataUrl = await downscale(file);
-      if (dataUrl.length > 50000) { setError('Picture still too large after shrink.'); return; }
+      if (dataUrl.length > 50000) {
+        setError('Picture still too large after shrink.');
+        return;
+      }
       setError('');
-      setF({ ...f, avatar: dataUrl });
-    } catch { setError('Could not read that image.'); }
+      setF((prev) => ({ ...prev, avatar: dataUrl }));
+    } catch {
+      setError('Could not read that image.');
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -111,138 +119,365 @@ export default function AddPatron() {
     setResult(null);
   };
 
+  // Post-registration QR pass confirmation screen
   if (result) {
     return (
       <div className="space-y-6 text-ink">
-        <header className="flex flex-col justify-between gap-4 rounded-md border border-success/30 bg-surface p-5 shadow-card sm:flex-row sm:items-center sm:p-6">
-          <div className="space-y-1.5">
-            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-success">
-              <CheckCircle2 className="size-4" /> Registration successful
-            </p>
-            <h1 className="font-serif text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-[2rem]">{result.name} is a member</h1>
-            <p className="font-mono text-xs text-muted-foreground">{result.code} · print the pass once for their library card</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={() => window.print()}><Printer className="size-4" /> Print pass</Button>
-            <Button variant="outline" onClick={resetForm}><UserPlus className="size-4" /> Add another</Button>
-            <Button onClick={() => navigate('/patrons')}><Users className="size-4" /> View members</Button>
-          </div>
-        </header>
+        <PageHeader
+          context="Registration successful"
+          title={`${result.name} is registered`}
+          description={`Member code ${result.code} issued · print the pass once for their library card.`}
+          badge={
+            <Badge variant="success" statusDot>
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+              Pass issued
+            </Badge>
+          }
+          actions={
+            <>
+              <Button variant="outline" onClick={() => window.print()}>
+                <Printer className="size-4" aria-hidden="true" />
+                Print pass
+              </Button>
+              <Button variant="outline" onClick={resetForm}>
+                <UserPlus className="size-4" aria-hidden="true" />
+                Register another
+              </Button>
+              <Button onClick={() => navigate('/patrons')}>
+                <Users className="size-4" aria-hidden="true" />
+                View members
+              </Button>
+            </>
+          }
+        />
 
-        {/* Issued pass — the QR image is produced by the server. */}
-        <Panel className="mx-auto max-w-sm space-y-4 text-center">
-          <div className="border-b border-line pb-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-accent">Sto. Tomas Municipal Library</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">Official patron pass</p>
+        {/* Printable Municipal Library Member Card — QR is rendered by the server */}
+        <div className="mx-auto max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-elevated">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
+            <div className="flex items-center gap-2.5">
+              <BrandLogo className="size-9" />
+              <div>
+                <p className="font-display text-sm font-bold tracking-tight text-slate-900">
+                  Sto. Tomas Municipal Library
+                </p>
+                <p className="text-[11px] font-medium text-slate-600">Municipal Library Member Card</p>
+              </div>
+            </div>
+            <span className="rounded-md border border-slate-300 bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-slate-900">
+              {result.code}
+            </span>
           </div>
-          <div className="flex flex-col items-center gap-3">
-            {result.avatar ? (
-              <img src={result.avatar} alt={`${result.name} photo`} className="size-20 rounded-sm border border-line object-cover" />
-            ) : (
-              <span aria-hidden="true" className="flex size-20 items-center justify-center rounded-sm border border-line bg-accent-soft text-2xl font-semibold text-accent">
-                {initials(result.name)}
-              </span>
-            )}
-            <div>
-              <h2 className="text-sm font-bold text-ink">{result.name}</h2>
-              <p className="font-mono text-xs text-muted-foreground">{result.code}</p>
-              <Badge variant="neutral" className="mt-1.5">Circulation borrower</Badge>
+
+          <div className="space-y-5 p-6 text-center">
+            <div className="flex flex-col items-center gap-3">
+              {result.avatar ? (
+                <img
+                  src={result.avatar}
+                  alt={`${result.name} photo`}
+                  className="size-20 rounded-xl border border-slate-200 object-cover"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex size-20 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 font-display text-2xl font-semibold text-blue-800"
+                >
+                  {initials(result.name)}
+                </span>
+              )}
+              <div>
+                <h2 className="font-display text-lg font-bold text-slate-900">{result.name}</h2>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-slate-600">{result.code}</p>
+                <span className="mt-2 inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-800">
+                  Circulation borrower
+                </span>
+              </div>
+            </div>
+
+            <div className="inline-flex flex-col items-center rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <img
+                src={`${API_BASE}/api/qr/${result.code}`}
+                alt={`Library card QR for ${result.name}`}
+                className="size-44 object-contain"
+              />
+              <p className="mt-2 font-mono text-xs font-bold text-slate-800">{result.code}</p>
             </div>
           </div>
-          <div className="inline-flex flex-col items-center rounded-sm border border-line bg-white p-3 shadow-xs">
-            <img src={`${API_BASE}/api/qr/${result.code}`} alt={`Library card QR for ${result.name}`} className="size-48 object-contain" />
-            <p className="mt-2 font-mono text-xs font-bold text-slate-800">{result.code}</p>
+
+          <div className="flex items-center justify-center gap-1.5 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-600">
+            <QrCode className="size-3.5 text-blue-700" aria-hidden="true" />
+            <span>Present this pass at the circulation desk</span>
           </div>
-          <p className="flex items-center justify-center gap-1.5 border-t border-line pt-3 text-[10px] text-muted-foreground">
-            <QrCode className="size-3" /> Present this pass at the circulation desk
-          </p>
-        </Panel>
+        </div>
       </div>
     );
   }
 
+  const previewName = [f.firstName, f.middleName, f.lastName]
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .join(' ');
+  const previewAddress = [f.addrStreet, f.addrBarangay, f.addrCity, f.addrProvince, f.addrPostal]
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .join(', ');
+
   return (
     <div className="space-y-6 text-ink">
-      <button
-        type="button"
-        onClick={() => navigate('/patrons')}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-accent"
-      >
-        <ArrowLeft className="size-3.5" /> Back to library members
-      </button>
+      <PageHeader
+        backTo="/patrons"
+        backLabel="Back to library members"
+        context="Borrower membership intake"
+        title="Register a borrower"
+        description="Record the member's details and issue a Sto. Tomas library pass with a server-generated QR code."
+      />
 
-      {/* Masthead — the page's single serif moment. */}
-      <header className="rounded-md border border-line bg-surface p-5 shadow-card sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent">Borrower membership intake</p>
-        <h1 className="mt-1.5 font-serif text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-[2rem]">Register a borrower</h1>
-        <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-          Record the member's details and issue a Sto. Tomas library pass with a server-generated QR code.
-        </p>
-      </header>
+      <form onSubmit={handleSubmit} className="grid items-start gap-6 lg:grid-cols-[1.55fr_1fr]">
+        {/* Left: sectioned intake form */}
+        <Panel className="space-y-6">
+          <PanelHeader
+            icon={UserPlus}
+            title="Member application"
+            subtitle="Complete identity, contact, and residential details."
+          />
 
-      <div className="mx-auto max-w-2xl">
-        <Panel>
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {error && (
-              <div role="alert" className="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-                <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <div className="space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Identity</p>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="First name" required><Input required placeholder="e.g. Juan" value={f.firstName} onChange={set('firstName')} /></Field>
-                <Field label="Middle name"><Input placeholder="e.g. Santos" value={f.middleName} onChange={set('middleName')} /></Field>
-                <Field label="Last name" required><Input required placeholder="e.g. Dela Cruz" value={f.lastName} onChange={set('lastName')} /></Field>
-              </div>
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/[0.12] p-3 text-xs text-destructive-ink"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
             </div>
+          )}
 
-            <div className="space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Contact</p>
-              <Field label="Email"><Input type="email" placeholder="e.g. juan@example.com" value={f.email} onChange={set('email')} /></Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Contact"><Input placeholder="e.g. +63 900 000 0000" value={f.contact} onChange={set('contact')} /></Field>
-                <Field label="Secondary contact"><Input placeholder="e.g. +63 900 000 0001" value={f.contact2} onChange={set('contact2')} /></Field>
-              </div>
+          {/* Section 1: Identity */}
+          <div className="space-y-3 border-t border-line pt-5">
+            <h3 className="font-display text-xs font-semibold text-accent-ink">Identity</h3>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="First name" htmlFor="patron-first-name" required>
+                <Input
+                  id="patron-first-name"
+                  required
+                  placeholder="e.g. Juan"
+                  value={f.firstName}
+                  onChange={set('firstName')}
+                />
+              </Field>
+              <Field label="Middle name" htmlFor="patron-middle-name">
+                <Input
+                  id="patron-middle-name"
+                  placeholder="e.g. Santos"
+                  value={f.middleName}
+                  onChange={set('middleName')}
+                />
+              </Field>
+              <Field label="Last name" htmlFor="patron-last-name" required>
+                <Input
+                  id="patron-last-name"
+                  required
+                  placeholder="e.g. Dela Cruz"
+                  value={f.lastName}
+                  onChange={set('lastName')}
+                />
+              </Field>
             </div>
+          </div>
 
-            <div className="space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Address</p>
-              <Field label="Street / house no."><Input placeholder="e.g. 123 Rizal St." value={f.addrStreet} onChange={set('addrStreet')} /></Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Barangay"><Input value={f.addrBarangay} onChange={set('addrBarangay')} /></Field>
-                <Field label="City / municipality"><Input value={f.addrCity} onChange={set('addrCity')} /></Field>
-                <Field label="Province"><Input value={f.addrProvince} onChange={set('addrProvince')} /></Field>
-                <Field label="Postal code"><Input className="font-mono" value={f.addrPostal} onChange={set('addrPostal')} /></Field>
-              </div>
+          {/* Section 2: Contact */}
+          <div className="space-y-3 border-t border-line pt-5">
+            <h3 className="font-display text-xs font-semibold text-accent-ink">Contact</h3>
+            <Field label="Email" htmlFor="patron-email">
+              <Input
+                id="patron-email"
+                type="email"
+                placeholder="e.g. juan@example.com"
+                value={f.email}
+                onChange={set('email')}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Contact" htmlFor="patron-contact">
+                <Input
+                  id="patron-contact"
+                  placeholder="e.g. +63 900 000 0000"
+                  value={f.contact}
+                  onChange={set('contact')}
+                />
+              </Field>
+              <Field label="Secondary contact" htmlFor="patron-contact2">
+                <Input
+                  id="patron-contact2"
+                  placeholder="e.g. +63 900 000 0001"
+                  value={f.contact2}
+                  onChange={set('contact2')}
+                />
+              </Field>
             </div>
+          </div>
 
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Photo</p>
+          {/* Section 3: Address */}
+          <div className="space-y-3 border-t border-line pt-5">
+            <h3 className="font-display text-xs font-semibold text-accent-ink">Address</h3>
+            <Field label="Street / house no." htmlFor="patron-street">
+              <Input
+                id="patron-street"
+                placeholder="e.g. 123 Rizal St."
+                value={f.addrStreet}
+                onChange={set('addrStreet')}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Barangay" htmlFor="patron-barangay">
+                <Input id="patron-barangay" value={f.addrBarangay} onChange={set('addrBarangay')} />
+              </Field>
+              <Field label="City / municipality" htmlFor="patron-city">
+                <Input id="patron-city" value={f.addrCity} onChange={set('addrCity')} />
+              </Field>
+              <Field label="Province" htmlFor="patron-province">
+                <Input id="patron-province" value={f.addrProvince} onChange={set('addrProvince')} />
+              </Field>
+              <Field label="Postal code" htmlFor="patron-postal">
+                <Input
+                  id="patron-postal"
+                  className="font-mono"
+                  value={f.addrPostal}
+                  onChange={set('addrPostal')}
+                />
+              </Field>
+            </div>
+          </div>
+
+          {/* Section 4: Photo upload */}
+          <div className="border-t border-line pt-5">
+            <Field
+              label="Photo (optional)"
+              htmlFor="patron-photo"
+              hint="JPG or PNG auto-compressed to fit the printed library pass."
+            >
               <div className="flex flex-wrap items-center gap-4">
-                <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-line bg-canvas">
+                <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-subtle">
                   {f.avatar ? (
                     <img src={f.avatar} alt="Member photo preview" className="size-full object-cover" />
                   ) : (
-                    <span className="text-2xl font-bold text-muted-foreground">?</span>
+                    <span className="font-display text-lg font-semibold text-accent-ink">
+                      {previewName ? initials(previewName) : '?'}
+                    </span>
                   )}
                 </div>
-                <input type="file" accept="image/*" onChange={pick} className="text-xs file:mr-3 file:rounded-sm file:border file:border-line file:bg-canvas file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink hover:file:bg-accent-soft focus-visible:rounded-sm focus-visible:ring-[3px] focus-visible:ring-accent/25" />
+                <div className="min-w-[200px] flex-1">
+                  <Input
+                    id="patron-photo"
+                    type="file"
+                    accept="image/*"
+                    onChange={pick}
+                    className="h-auto py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-accent-ink hover:file:bg-accent-soft/80"
+                  />
+                </div>
+                {f.avatar && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setF((prev) => ({ ...prev, avatar: null }))}
+                  >
+                    Remove
+                  </Button>
+                )}
               </div>
+            </Field>
+          </div>
+        </Panel>
+
+        {/* Right: live Library Card preview & submit controls */}
+        <div className="space-y-6">
+          <Panel className="space-y-4">
+            <PanelHeader
+              title="Live library card preview"
+              subtitle="Preview of the issued Sto. Tomas patron pass."
+            />
+
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-card">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <BrandLogo className="size-8" />
+                  <div>
+                    <p className="font-display text-xs font-bold tracking-tight text-slate-900">
+                      Sto. Tomas Municipal Library
+                    </p>
+                    <p className="text-[10px] font-medium text-slate-600">Official member card</p>
+                  </div>
+                </div>
+                <span className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-700">
+                  P-XXXX
+                </span>
+              </div>
+
+              <div className="flex items-start gap-3.5 p-4">
+                {f.avatar ? (
+                  <img
+                    src={f.avatar}
+                    alt="Preview member avatar"
+                    className="size-14 shrink-0 rounded-lg border border-slate-200 object-cover"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 font-display text-base font-semibold text-blue-800"
+                  >
+                    {previewName ? initials(previewName) : 'ST'}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="truncate font-display text-sm font-bold text-slate-900">
+                    {previewName || 'Member full name'}
+                  </p>
+                  <p className="text-xs font-semibold text-blue-800">Circulation borrower</p>
+                  <p className="truncate text-xs text-slate-600">
+                    {f.contact.trim() || f.email.trim() || 'Contact number or email'}
+                  </p>
+                  {previewAddress && (
+                    <p className="line-clamp-2 text-[11px] text-slate-500">{previewAddress}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-2 text-[11px] text-slate-600">
+                <span>Authorized civic pass</span>
+                <span className="font-mono">QR minted on save</span>
+              </div>
+            </div>
+          </Panel>
+
+          <Panel className="space-y-4">
+            <div className="space-y-2 rounded-lg border border-line bg-surface-subtle p-3.5 text-xs text-ink-muted">
+              <div className="flex items-center gap-2 font-medium text-ink">
+                <ShieldCheck className="size-4 shrink-0 text-accent-ink" aria-hidden="true" />
+                <span>Borrowing privilege</span>
+              </div>
+              <p className="leading-relaxed">
+                New members may borrow up to{' '}
+                <span className="font-semibold tabular-nums text-ink">{policy.borrowLimit}</span>{' '}
+                concurrent titles once their QR pass is issued.
+              </p>
+            </div>
+
+            <div className="flex items-start gap-2 text-xs text-ink-muted">
+              <Library className="mt-0.5 size-3.5 shrink-0 text-accent-ink" aria-hidden="true" />
+              <span>Membership is free for registered Sto. Tomas residents and students.</span>
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line pt-4">
-              <Button variant="outline" onClick={() => navigate('/patrons')}>Cancel</Button>
-              <Button type="submit" disabled={submitting}>{submitting ? 'Registering…' : 'Save member'}</Button>
+              <Button type="button" variant="outline" onClick={() => navigate('/patrons')}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={submitting}>
+                <UserPlus className="size-4" aria-hidden="true" />
+                {submitting ? 'Registering…' : 'Register patron'}
+              </Button>
             </div>
-          </form>
-        </Panel>
-        <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
-          <Library className="size-3" /> Membership is free for registered Sto. Tomas residents and students.
-        </p>
-      </div>
+          </Panel>
+        </div>
+      </form>
     </div>
   );
 }
