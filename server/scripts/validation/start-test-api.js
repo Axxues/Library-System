@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // Starts a second API instance bound to the test database and test model.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -45,14 +45,14 @@ async function startTestApi({ modelPath = MODEL_FULL, env = {} } = {}) {
     child.kill();
   });
 
-  const deadline = Date.now() + 15000;
+  const deadline = Date.now() + 90000;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error('test API exited:\n' + log);
     if (await loginOk()) return { child, stop, log: () => log };
     await new Promise((r) => setTimeout(r, 150));
   }
   await stop();
-  throw new Error('test API did not become ready in 15s:\n' + log);
+  throw new Error('test API did not become ready in 90s:\n' + log);
 }
 
 module.exports = { startTestApi };
