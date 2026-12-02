@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Command,
-  Library,
   LogOut,
   Menu,
   Moon,
@@ -13,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { NAV } from './Sidebar.jsx';
+import { BrandLogo } from '../components/brand-logo.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
@@ -82,9 +82,7 @@ export function Navbar({ sidebarOpen, setSidebarOpen, theme, setTheme, onLogout 
             onClick={() => nav('/desk')}
             className="flex cursor-pointer select-none items-center gap-2.5"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-accent-foreground shadow-primary-sm transition-transform duration-150 hover:scale-105">
-              <Library className="h-5 w-5" />
-            </div>
+            <BrandLogo className="h-9 w-9 shrink-0 drop-shadow-sm transition-transform duration-150 hover:scale-105" />
             <div className="leading-none">
               <span className="block font-serif text-base font-semibold tracking-tight text-ink">
                 Sto. Tomas Library

@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Library,
   Lock,
   Moon,
   ShieldCheck,
@@ -15,6 +14,7 @@ import {
   User,
   Users,
 } from 'lucide-react';
+import { BrandLogo } from '../components/brand-logo.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
 
@@ -91,9 +91,7 @@ export default function Login({ theme, setTheme }) {
 
         {/* Municipal masthead */}
         <div className="relative flex items-start gap-4">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-md border border-[#C07A2C]/60 text-[#D99A4B]">
-            <Library className="size-6 stroke-[1.7]" />
-          </div>
+          <BrandLogo className="size-12 shrink-0 drop-shadow-lg" />
           <div className="space-y-1">
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D99A4B]">
               Republic of the Philippines · Province of La Union
@@ -182,9 +180,7 @@ export default function Login({ theme, setTheme }) {
       <div className="relative flex min-h-screen flex-col bg-canvas px-5 py-6 sm:px-10 lg:min-h-0 lg:px-14 lg:py-10">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 lg:invisible">
-            <div className="flex size-9 items-center justify-center rounded-md border border-line bg-accent-soft text-accent">
-              <Library className="size-5" />
-            </div>
+            <BrandLogo className="size-9" />
             <div>
               <p className="font-serif text-sm font-semibold leading-tight text-ink">
                 Sto. Tomas Public Library

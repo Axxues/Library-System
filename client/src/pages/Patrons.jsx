@@ -4,7 +4,6 @@ import {
   AlertCircle,
   BookOpen,
   LayoutGrid,
-  Library,
   List,
   Printer,
   QrCode,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api, API_BASE } from '../api.js';
 import { cn } from '../lib/cn.js';
+import { BrandLogo } from '../components/brand-logo.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
@@ -463,7 +463,7 @@ export default function Patrons() {
             <div className="mx-auto max-w-sm rounded-md border-2 border-accent/30 bg-surface p-5 shadow-elevated">
               <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-9 items-center justify-center rounded-sm bg-accent text-accent-foreground"><Library className="size-4" /></span>
+                  <BrandLogo className="size-9" />
                   <div>
                     <p className="text-xs font-bold tracking-tight text-ink">STO. TOMAS LIBRARY</p>
                     <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Official patron pass</p>
