@@ -34,6 +34,7 @@ app.use('/api/patrons', require('./routes/patrons.routes'));
 app.use('/api/patrons', require('./routes/recommendations.routes'));
 app.use('/api/loans', require('./routes/loans.routes'));
 app.use('/api/stats', require('./routes/stats.routes'));
+app.use('/api/notifications', require('./routes/notifications.routes'));
 app.use('/api/qr', require('./routes/qr.routes'));
 app.use('/api/circulation', require('./routes/circulation.routes'));
 app.use('/api/settings', require('./routes/settings.routes'));

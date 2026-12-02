@@ -22,7 +22,8 @@ const SECTIONS = [
     steps: [
       'Sign in with your staff username and password. If two-factor is on, finish with the six-digit code from your authenticator app.',
       'The theme switch sits beside the library wordmark and remembers your choice between shifts.',
-      'Check the notices bell in the header before serving — announcements, policy reminders, and maintenance windows land there.',
+      'Check the bell in the header before serving. "Needs your action" lists overdue copies, loans due today, copies marked damaged, staff accounts without two-factor, and an incomplete profile. Below it is the recent circulation activity, newest first.',
+      'Use Mark all read to clear the badge once you have worked through the list. The items themselves are read live from the catalogue and the circulation log, so they clear when the underlying record does.',
       'Confirm the Dual-QR station reads Station online and that the camera panel opens before the first borrower arrives.',
     ],
     tip: 'The public kiosk at /lookup runs without staff sign-in — it is the catalog terminal for visitors.',

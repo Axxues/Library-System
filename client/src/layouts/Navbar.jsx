@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Bell,
   BookOpen,
   Command,
   LogIn,
@@ -20,8 +19,7 @@ import { BrandLogo } from '../components/brand-logo.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
-import { NoticesDialog } from '../components/notices-dialog.jsx';
-import { NOTICES, markAllNoticesRead, readNoticeIds } from '../data/notices.js';
+import { NotificationsBell } from '../components/notifications-bell.jsx';
 
 export function Navbar({
   sidebarOpen,
@@ -35,20 +33,8 @@ export function Navbar({
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [logoutConfirm, setLogoutConfirm] = useState(false);
-  const [noticesOpen, setNoticesOpen] = useState(false);
-  const [readIds, setReadIds] = useState(() => new Set(readNoticeIds()));
   const profileRef = useRef(null);
   const nav = useNavigate();
-
-  const unreadNotices = NOTICES.filter((notice) => !readIds.has(notice.id));
-
-  const openNotices = () => setNoticesOpen(true);
-
-  const closeNotices = () => {
-    setNoticesOpen(false);
-    markAllNoticesRead();
-    setReadIds(new Set(NOTICES.map((notice) => notice.id)));
-  };
 
   const me = (() => {
     try {
@@ -195,25 +181,7 @@ export function Navbar({
             </Link>
           )}
 
-          {!kioskMode && (
-            <button
-              type="button"
-              onClick={openNotices}
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink transition-colors hover:bg-surface-subtle"
-              aria-label={
-                unreadNotices.length
-                  ? `Notices, ${unreadNotices.length} unread`
-                  : 'Notices'
-              }
-            >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              {unreadNotices.length > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-none text-accent-foreground">
-                  {unreadNotices.length}
-                </span>
-              )}
-            </button>
-          )}
+          {!kioskMode && <NotificationsBell />}
 
           {kioskMode ? (
             <Button
@@ -372,9 +340,6 @@ export function Navbar({
             </div>
           </div>
         </Dialog>
-      )}
-      {!kioskMode && (
-        <NoticesDialog open={noticesOpen} onClose={closeNotices} unreadIds={readIds} />
       )}
     </nav>
   );
