@@ -383,6 +383,8 @@ or you will be reconciling duplicates by hand.
 | Site loads, sign-in fails | `VITE_API_URL` missing at build time | add it, then **Redeploy** |
 | Site loads, all API calls fail | `CORS_ORIGIN` set to the wrong origin | fix the URL, or blank it to test |
 | Render says Live but nothing works | health check does not test the DB | `curl /api/health/deep` |
+| Build fails: `sh: 1: vite: not found` | `NODE_ENV=production` makes npm skip devDependencies | the blueprint's `--include=dev` handles it; if you edited the build command, put it back |
+| Bootstrap connects as `root` instead of `<prefix>.root` | an older script loaded `server/.env` | `git pull` — the migration script no longer reads `.env` |
 | Everyone locked out after a few failed logins | `TRUST_PROXY` not set | it is set in `render.yaml`; confirm it in Environment |
 | First visit takes ~50 s | instance asleep | UptimeRobot not running yet |
 | `train` workflow skips | fewer than 20 loans | expected, see Phase 6 |
