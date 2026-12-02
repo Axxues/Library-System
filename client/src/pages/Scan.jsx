@@ -66,10 +66,12 @@ function useCamera(videoRef, canvasRef) {
   const targetRef = useRef(null);
   const streamRef = useRef(null);
   const rafRef = useRef(0);
+  const sessionRef = useRef(0);
   const [denied, setDenied] = useState(false);
   const [active, setActive] = useState(false);
 
   const stop = useCallback(() => {
+    sessionRef.current += 1;
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = 0;
@@ -87,31 +89,48 @@ function useCamera(videoRef, canvasRef) {
   }, [videoRef]);
 
   const start = useCallback(async (onDecoded) => {
+    stop();
+    const session = sessionRef.current;
     targetRef.current = onDecoded;
     setDenied(false);
+
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
     } catch {
-      setDenied(true);
+      if (session === sessionRef.current) setDenied(true);
       return;
     }
+
     const el = videoRef.current;
-    if (!el) {
+    if (session !== sessionRef.current || !el) {
       stream.getTracks().forEach((t) => t.stop());
       return;
     }
+
     streamRef.current = stream;
     el.srcObject = stream;
     try {
       await el.play();
     } catch {
-      stop();
+      stream.getTracks().forEach((t) => t.stop());
+      if (streamRef.current === stream) streamRef.current = null;
+      if (el.srcObject === stream) el.srcObject = null;
+      if (session === sessionRef.current) setActive(false);
       return;
     }
+
+    if (session !== sessionRef.current) {
+      stream.getTracks().forEach((t) => t.stop());
+      if (streamRef.current === stream) streamRef.current = null;
+      if (el.srcObject === stream) el.srcObject = null;
+      return;
+    }
+
     setActive(true);
 
     const tick = () => {
+      if (session !== sessionRef.current) return;
       const cv = canvasRef.current;
       const vid = videoRef.current;
       if (!cv || !vid || !vid.srcObject) return;
@@ -672,7 +691,7 @@ export default function Scan() {
               {step < 2 && (
                 <div className="space-y-3">
                   <div className="overflow-hidden rounded-xl border border-line bg-surface-subtle/50">
-                    {!camActive ? (
+                    {!camActive && (
                       <div className="flex flex-col items-center justify-center px-6 py-9 text-center">
                         <div className="flex size-12 items-center justify-center rounded-xl border border-line bg-accent-soft text-accent-ink">
                           <Camera className="size-6 stroke-[1.75]" aria-hidden="true" />
@@ -686,35 +705,34 @@ export default function Scan() {
                           Activate camera
                         </Button>
                       </div>
-                    ) : (
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-950">
-                        <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
-                        <div className="pointer-events-none absolute inset-8">
-                          <span className="absolute left-0 top-0 h-7 w-7 rounded-tl-md border-l-2 border-t-2 border-[#60A5FA]" />
-                          <span className="absolute right-0 top-0 h-7 w-7 rounded-tr-md border-r-2 border-t-2 border-[#60A5FA]" />
-                          <span className="absolute bottom-0 left-0 h-7 w-7 rounded-bl-md border-b-2 border-l-2 border-[#60A5FA]" />
-                          <span className="absolute bottom-0 right-0 h-7 w-7 rounded-br-md border-b-2 border-r-2 border-[#60A5FA]" />
-                          {!reduced && (
-                            <span className="animate-laser-scan absolute inset-x-0 h-0.5 bg-[#60A5FA] shadow-[0_0_14px_rgba(96,165,250,0.9)]" />
-                          )}
-                        </div>
-                        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-slate-950/80 px-4 py-2 text-xs font-medium text-slate-200 backdrop-blur-sm">
-                          <span>{step === 0 ? 'Patron pass' : 'Copy barcode'} · scanning</span>
-                          <span className="flex items-center gap-1.5 text-emerald-400">
-                            <span className="live-dot" aria-hidden="true" /> Live
-                          </span>
-                        </div>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={stopCamera}
-                          className="absolute bottom-3 right-3 border border-white/15 bg-slate-900/90 text-slate-100 hover:bg-slate-900"
-                        >
-                          <CameraOff className="size-3.5" aria-hidden="true" />
-                          Stop camera
-                        </Button>
-                      </div>
                     )}
+                    <div className={cn('relative aspect-[4/3] w-full overflow-hidden bg-slate-950', !camActive && 'hidden')}>
+                      <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
+                      <div className="pointer-events-none absolute inset-8">
+                        <span className="absolute left-0 top-0 h-7 w-7 rounded-tl-md border-l-2 border-t-2 border-[#60A5FA]" />
+                        <span className="absolute right-0 top-0 h-7 w-7 rounded-tr-md border-r-2 border-t-2 border-[#60A5FA]" />
+                        <span className="absolute bottom-0 left-0 h-7 w-7 rounded-bl-md border-b-2 border-l-2 border-[#60A5FA]" />
+                        <span className="absolute bottom-0 right-0 h-7 w-7 rounded-br-md border-b-2 border-r-2 border-[#60A5FA]" />
+                        {!reduced && (
+                          <span className="animate-laser-scan absolute inset-x-0 h-0.5 bg-[#60A5FA] shadow-[0_0_14px_rgba(96,165,250,0.9)]" />
+                        )}
+                      </div>
+                      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-slate-950/80 px-4 py-2 text-xs font-medium text-slate-200 backdrop-blur-sm">
+                        <span>{step === 0 ? 'Patron pass' : 'Copy barcode'} · scanning</span>
+                        <span className="flex items-center gap-1.5 text-emerald-400">
+                          <span className="live-dot" aria-hidden="true" /> Live
+                        </span>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={stopCamera}
+                        className="absolute bottom-3 right-3 border border-white/15 bg-slate-900/90 text-slate-100 hover:bg-slate-900"
+                      >
+                        <CameraOff className="size-3.5" aria-hidden="true" />
+                        Stop camera
+                      </Button>
+                    </div>
                     <canvas ref={canvasRef} hidden />
                   </div>
                   {camDenied && (
