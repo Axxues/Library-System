@@ -34,8 +34,12 @@ services:
         sync: false
       - key: DB_PASSWORD
         sync: false
+      # Prompted rather than fixed: this must match whatever DB_NAME you passed
+      # to bootstrap-cloud.js, and a hardcoded default silently pointed the API
+      # at a database that was never created (ER_BAD_DB_ERROR -> db: down,
+      # while the service still reported Live).
       - key: DB_NAME
-        value: librarydb
+        sync: false
       # Managed providers refuse plaintext connections.
       - key: DB_SSL
         value: required

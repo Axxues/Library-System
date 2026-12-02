@@ -88,6 +88,11 @@ Keep the quotes in `set "VAR=value"` — that form stops a trailing space from b
 value. Do not put spaces around the `=`. Variables set this way live only in that one terminal
 window; closing it forgets them.
 
+**The database name must match on both sides.** Whatever you put in `DB_NAME` here, use the identical
+string for `DB_NAME` on Render in Phase 2. If they differ, the API connects to a database that does not
+exist, the service still reports **Live**, and every sign-in fails — `/api/health/deep` is the only
+thing that shows it.
+
 **No `DB_ADMIN_USER` / `DB_ADMIN_PASSWORD` needed.** Those two exist for the library PC, where
 `.env` runs as a limited account that may only SELECT/INSERT/UPDATE. On TiDB your `<prefix>.root` user
 already has full rights, so the script falls back to `DB_USER` on its own.
