@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { API_BASE } from '../api';
 import {
   AlertCircle,
-  ArrowRight,
   BookOpen,
   Eye,
   EyeOff,
@@ -12,32 +12,11 @@ import {
   ShieldCheck,
   Sun,
   User,
-  Users,
 } from 'lucide-react';
 import { BrandLogo } from '../components/brand-logo.jsx';
-import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Field } from '../components/ui/field.jsx';
 import { Input } from '../components/ui/input.jsx';
-import { Panel } from '../components/ui/panel.jsx';
-
-const CAPABILITIES = [
-  {
-    icon: BookOpen,
-    title: 'Dual-code circulation',
-    description: 'Patron and accession QR verification for every checkout and return.',
-  },
-  {
-    icon: Users,
-    title: 'Patron registry',
-    description: 'Resident cardholders, lending clearance, and complete loan history.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Audited staff access',
-    description: 'Role-scoped municipal credentials with two-factor verification.',
-  },
-];
 
 export default function Login({ theme, setTheme }) {
   const [f, setF] = useState({ username: '', password: '' });
@@ -47,6 +26,7 @@ export default function Login({ theme, setTheme }) {
   const [userId, setUserId] = useState(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const usernameInputRef = useRef(null);
 
   const go = async (creds = f) => {
     setBusy(true);
@@ -111,130 +91,118 @@ export default function Login({ theme, setTheme }) {
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-ink selection:bg-accent-soft lg:grid lg:grid-cols-[1.1fr_0.9fr]">
-      {/* Civic masthead — Deep Civic Cobalt architectural surface with subtle hairline grid */}
-      <div
-        className="relative hidden flex-col justify-between overflow-hidden border-r border-white/10 px-10 py-8 text-white lg:flex xl:px-14 xl:py-10"
-        style={{
-          backgroundColor: '#0F295C',
-          backgroundImage:
-            'linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px), linear-gradient(160deg, #0F295C 0%, #172554 100%)',
-          backgroundSize: '40px 40px, 40px 40px, 100% 100%',
-        }}
-      >
-        <div className="relative flex items-start gap-4">
-          <BrandLogo className="size-12 shrink-0 drop-shadow-md" />
-          <div className="space-y-0.5">
-            <p className="text-xs font-medium text-blue-200/85">
-              Republic of the Philippines · Province of La Union
-            </p>
-            <p className="font-display text-xl font-semibold leading-tight tracking-tight text-white">
-              Municipality of Sto. Tomas
-            </p>
-            <p className="text-xs text-blue-100/75">
-              Public Library &amp; Archival Information Services
-            </p>
-          </div>
-        </div>
-
-        <div className="relative my-auto max-w-xl space-y-6 py-6">
-          <div className="space-y-4">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-medium text-blue-100">
-              <span className="live-dot" aria-hidden="true" />
-              Circulation workstation · ILMS v2.4
-            </span>
-
-            <h1 className="font-display text-4xl font-semibold leading-[1.12] tracking-tight text-white">
-              The public record of every book, every borrower, every day.
-            </h1>
-
-            <p className="max-w-lg text-sm leading-relaxed text-blue-100/80">
-              Authorized municipal staff terminal for the custody and circulation of the
-              Sto. Tomas Public Library collection — one quiet desk, connected to the whole
-              community it serves.
-            </p>
-          </div>
-
-          <ul className="divide-y divide-white/10 border-y border-white/10">
-            {CAPABILITIES.map(({ icon: Icon, title, description }) => (
-              <li key={title} className="flex items-start gap-3.5 py-3">
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[0.06] text-blue-200">
-                  <Icon className="size-4 stroke-[1.75]" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="font-display text-sm font-semibold text-white">{title}</h2>
-                  <p className="mt-0.5 text-xs leading-relaxed text-blue-100/75">
-                    {description}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <blockquote className="border-l-2 border-blue-400/60 pl-4">
-            <p className="font-display text-sm italic text-blue-100/90">
-              &ldquo;Ang karunungan ay sandigan ng maunlad at mayabong na pamayanan.&rdquo;
-            </p>
-            <footer className="mt-1 text-xs font-medium text-blue-200/70">
-              Sto. Tomas Municipal Library Charter
-            </footer>
-          </blockquote>
-        </div>
-
-        <div className="relative border-t border-white/15 pt-3 text-xs leading-relaxed text-blue-100/70">
-          <p className="font-semibold text-blue-100">
-            Notice of system use &amp; data privacy compliance
-          </p>
-          <p className="mt-1 max-w-2xl">
-            This system processes official public library records under Republic Act No. 10173
-            (Data Privacy Act of 2012). Access is restricted to authorized library staff and
-            municipal personnel. All transactions are recorded.
-          </p>
-        </div>
-      </div>
-
-      {/* Right panel — clean canvas with theme toggle and single crisp Panel sign-in sheet */}
-      <div className="relative flex min-h-screen flex-col bg-canvas px-5 py-6 sm:px-10 lg:min-h-0 lg:px-14 lg:py-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 lg:invisible">
-            <BrandLogo className="size-9" />
-            <div>
-              <p className="font-display text-sm font-semibold leading-tight text-ink">
-                Sto. Tomas Public Library
+    <div className="flex min-h-screen flex-col bg-surface text-ink selection:bg-accent-soft">
+      {/* Slim institutional header */}
+      <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur-md">
+        <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <BrandLogo className="size-9 shrink-0" />
+            <div className="min-w-0 leading-tight">
+              <p className="truncate font-display text-sm font-bold tracking-tight text-ink">
+                Sto. Tomas Library
               </p>
-              <p className="text-xs text-ink-muted">Circulation desk terminal</p>
+              <p className="truncate text-[11px] text-ink-muted">
+                Municipality of Sto. Tomas · Dual-QR Circulation
+              </p>
             </div>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-            title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-            aria-label="Toggle theme"
-          >
-            {theme === 'light' ? (
-              <Moon className="size-4" />
-            ) : (
-              <Sun className="size-4 text-accent-ink" />
-            )}
-          </Button>
-        </div>
+          <nav className="hidden items-center gap-6 text-sm font-medium text-ink-muted md:flex">
+            <Link
+              to="/public-books"
+              className="transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 rounded-sm"
+            >
+              Public Books
+            </Link>
+            <Link
+              to="/lookup"
+              className="transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 rounded-sm"
+            >
+              Borrower Pass
+            </Link>
+          </nav>
 
-        <div className="mx-auto flex w-full max-w-md flex-1 items-center py-4">
-          <Panel padding="lg" className="w-full space-y-5">
-            <div className="space-y-2">
-              <Badge variant="info" statusDot>
-                Staff authentication
-              </Badge>
-              <h2 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[1.75rem]">
-                {step === 'pw' ? 'Sign in to the desk' : 'Two-factor verification'}
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              to="/public-books"
+              className="hidden h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:inline-flex"
+            >
+              <BookOpen className="size-3.5 text-ink-muted" aria-hidden="true" />
+              Browse Public Books
+            </Link>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              aria-label="Toggle theme"
+            >
+              {theme === 'light' ? (
+                <Moon className="size-4" />
+              ) : (
+                <Sun className="size-4 text-accent-ink" />
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => usernameInputRef.current?.focus()}
+              className="border-accent/40 bg-accent-soft/60 text-accent-ink hover:bg-accent-soft"
+            >
+              Staff sign in
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Full-bleed asymmetric split */}
+      <main className="grid flex-1 lg:grid-cols-[1.25fr_1fr]">
+        {/* Left column — Institutional watermark hero */}
+        <section
+          aria-label="Institutional identification"
+          className="relative flex flex-col justify-between overflow-hidden border-b border-line bg-canvas px-6 py-8 sm:px-12 lg:border-b-0 lg:border-r lg:px-14 lg:py-10"
+        >
+          <p className="relative z-10 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
+            Republic of the Philippines
+          </p>
+
+          <div className="relative my-auto flex flex-col items-center justify-center py-10 sm:py-16 lg:py-12">
+            <BrandLogo
+              className="pointer-events-none size-[260px] select-none opacity-[0.14] dark:opacity-[0.20] sm:size-[340px] lg:size-[400px]"
+            />
+
+            <div className="absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+              <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-accent-ink sm:text-xs">
+                Municipality of Sto. Tomas, La Union
+              </p>
+              <h2 className="mt-2.5 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl lg:text-[2.5rem]">
+                Library Circulation System
               </h2>
-              <p className="text-sm leading-relaxed text-ink-muted">
+            </div>
+          </div>
+
+          <div className="relative z-10 border-t border-line pt-4 text-right">
+            <p className="text-xs font-medium text-ink-muted">Authorized Personnel Only</p>
+          </div>
+        </section>
+
+        {/* Right column — Clean borderless authentication form */}
+        <section className="flex flex-col justify-between bg-surface px-6 py-10 sm:px-12 lg:px-16">
+          <div className="hidden lg:block" aria-hidden="true" />
+
+          <div className="mx-auto w-full max-w-[380px] space-y-6">
+            <div>
+              <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-[1.75rem]">
+                {step === 'pw' ? 'Sign in' : 'Two-factor verification'}
+              </h1>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
                 {step === 'pw'
-                  ? 'Enter your assigned municipal credentials to open the circulation console.'
-                  : 'Confirm the time-based code from your authenticator app to continue.'}
+                  ? 'Use a staff account to access the Sto. Tomas Library circulation system.'
+                  : 'Confirm the 6-digit code from your authenticator app to continue.'}
               </p>
             </div>
 
@@ -259,20 +227,21 @@ export default function Login({ theme, setTheme }) {
                 }}
                 className="space-y-4"
               >
-                <Field label="Staff username" htmlFor="login-username" required>
+                <Field label="Username" htmlFor="login-username" required>
                   <div className="relative">
                     <Input
+                      ref={usernameInputRef}
                       id="login-username"
                       required
                       autoFocus
                       autoComplete="username"
-                      placeholder="e.g. staff1"
+                      placeholder="Enter your username"
                       value={f.username}
                       onChange={(e) => setF({ ...f, username: e.target.value })}
-                      className="pl-9"
+                      className="h-11 bg-surface-subtle/60 pl-10"
                     />
                     <User
-                      className="pointer-events-none absolute left-3 top-3 size-4 text-ink-muted"
+                      className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-ink-muted"
                       aria-hidden="true"
                     />
                   </div>
@@ -285,19 +254,19 @@ export default function Login({ theme, setTheme }) {
                       required
                       autoComplete="current-password"
                       type={showPassword ? 'text' : 'password'}
-                      placeholder="Enter account password"
+                      placeholder="Enter your password"
                       value={f.password}
                       onChange={(e) => setF({ ...f, password: e.target.value })}
-                      className="pl-9 pr-10"
+                      className="h-11 bg-surface-subtle/60 pl-10 pr-10"
                     />
                     <Lock
-                      className="pointer-events-none absolute left-3 top-3 size-4 text-ink-muted"
+                      className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-ink-muted"
                       aria-hidden="true"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-sm text-ink-muted transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
+                      className="absolute right-3 top-3 flex size-5 items-center justify-center rounded-sm text-ink-muted transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
                       title={showPassword ? 'Hide password' : 'Show password'}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
@@ -306,15 +275,15 @@ export default function Login({ theme, setTheme }) {
                   </div>
                 </Field>
 
-                <Button type="submit" disabled={busy} className="w-full">
-                  {busy ? 'Authenticating…' : 'Authenticate & enter terminal'}
-                  <ArrowRight className="size-4" aria-hidden="true" />
+                <Button type="submit" disabled={busy} className="mt-1 h-11 w-full text-sm font-semibold">
+                  <KeyRound className="size-4" aria-hidden="true" />
+                  {busy ? 'Signing in…' : 'Sign in'}
                 </Button>
 
-                <div className="space-y-2 rounded-lg border border-dashed border-line bg-surface-subtle/60 p-3">
-                  <div className="flex items-center justify-between text-xs text-ink-muted">
-                    <span>Development &amp; evaluation access</span>
-                    <span className="font-mono text-[11px]">Test desk</span>
+                <div className="border-t border-line pt-4">
+                  <div className="flex items-center justify-between gap-2 text-xs text-ink-muted mb-2">
+                    <span>Demo desk access</span>
+                    <span className="font-mono text-[11px]">staff1</span>
                   </div>
                   <Button
                     type="button"
@@ -330,7 +299,7 @@ export default function Login({ theme, setTheme }) {
                 </div>
               </form>
             ) : (
-              <div className="space-y-5">
+              <div className="space-y-4">
                 <div className="space-y-2 rounded-lg border border-line bg-accent-soft/50 p-4 text-center">
                   <div className="mx-auto flex size-11 items-center justify-center rounded-lg border border-accent/25 bg-surface text-accent-ink">
                     <ShieldCheck className="size-5 stroke-[1.75]" aria-hidden="true" />
@@ -355,40 +324,43 @@ export default function Login({ theme, setTheme }) {
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="000000"
                     maxLength={6}
-                    className="h-11 text-center font-mono text-xl tracking-[0.35em]"
+                    className="h-11 bg-surface-subtle/60 text-center font-mono text-xl tracking-[0.35em]"
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') goTotp();
+                      if (e.key === 'Enter' && code.length === 6 && !busy) goTotp();
                     }}
                   />
                 </Field>
 
-                <div className="space-y-2">
-                  <Button onClick={goTotp} disabled={busy || code.length < 6} className="w-full">
-                    {busy ? 'Verifying code…' : 'Confirm & open circulation desk'}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setStep('pw');
-                      setErr('');
-                      setCode('');
-                    }}
-                    className="w-full text-ink-muted"
-                  >
-                    Back to credentials
-                  </Button>
-                </div>
+                <Button
+                  onClick={goTotp}
+                  disabled={busy || code.length < 6}
+                  className="h-11 w-full"
+                >
+                  {busy ? 'Verifying code…' : 'Confirm & open circulation desk'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setStep('pw');
+                    setErr('');
+                    setCode('');
+                  }}
+                  className="w-full text-ink-muted"
+                >
+                  Back to credentials
+                </Button>
               </div>
             )}
-          </Panel>
-        </div>
+          </div>
 
-        <p className="text-center text-xs text-ink-muted">
-          Sto. Tomas Municipal Library Management System · All rights reserved
-        </p>
-      </div>
+          <footer className="pt-8 text-center text-[11px] leading-relaxed text-ink-muted">
+            <p className="font-medium">Sto. Tomas Municipal Library · Province of La Union</p>
+            <p className="mt-0.5">Authorized access only. Unauthorized access is prohibited.</p>
+          </footer>
+        </section>
+      </main>
     </div>
   );
 }
