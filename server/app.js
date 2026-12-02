@@ -38,6 +38,7 @@ app.use('/api/qr', require('./routes/qr.routes'));
 app.use('/api/circulation', require('./routes/circulation.routes'));
 app.use('/api/settings', require('./routes/settings.routes'));
 app.use('/api/profile', require('./routes/profile.routes'));
+app.use('/api/ml', require('./routes/ml.routes'));
 
 // Serve the built client from the same process (one origin, no CORS, one thing to start).
 // Skipped when no build exists, so development with the Vite server is unchanged.

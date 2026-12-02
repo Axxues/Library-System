@@ -26,6 +26,7 @@ const Profile = lazy(() => import('./pages/Profile.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const Manual = lazy(() => import('./pages/Manual.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
+const MlStatus = lazy(() => import('./pages/MlStatus.jsx'));
 const AddStaff = lazy(() => import('./pages/AddStaff.jsx'));
 const AccountDetail = lazy(() => import('./pages/AccountDetail.jsx'));
 
@@ -77,6 +78,7 @@ export default function App() {
           <Route path="/lookup" element={<><Lookup /><Footer /></>} />
           <Route path="/public-books" element={<><Lookup /><Footer /></>} />
           <Route path="/admin/new" element={page(<AdminOnly><AddStaff /></AdminOnly>)} />
+          <Route path="/admin/training" element={page(<AdminOnly><MlStatus /></AdminOnly>)} />
           <Route path="/admin/:id/edit" element={page(<AdminOnly><AccountDetail mode="edit" /></AdminOnly>)} />
           <Route path="/admin/:id" element={page(<AdminOnly><AccountDetail mode="view" /></AdminOnly>)} />
           <Route path="/admin" element={page(<AdminOnly><Admin /></AdminOnly>)} />

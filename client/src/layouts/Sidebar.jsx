@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   BookOpen,
+  BrainCircuit,
   ClipboardList,
   PanelLeftClose,
   PanelLeftOpen,
@@ -43,7 +44,10 @@ export const NAV = NAV_SECTIONS.flatMap((s) => s.items);
 // Shown to admins only; the server enforces it too.
 const ADMIN_SECTION = {
   title: 'Administration',
-  items: [{ to: '/admin', label: 'Staff Accounts', shortLabel: 'Admin', Icon: ShieldCheck }],
+  items: [
+    { to: '/admin', label: 'Staff Accounts', shortLabel: 'Admin', Icon: ShieldCheck, end: true },
+    { to: '/admin/training', label: 'Recommender Training', shortLabel: 'Training', Icon: BrainCircuit, end: true },
+  ],
 };
 
 export function Sidebar({ open, setOpen, collapsed, onToggle }) {
@@ -118,6 +122,7 @@ export function Sidebar({ open, setOpen, collapsed, onToggle }) {
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  end={item.end}
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
                     cn(

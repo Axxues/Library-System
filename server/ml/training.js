@@ -207,4 +207,6 @@ module.exports = {
   evaluateTraining,
   evaluateTrainingDefaults: DEFAULTS,
   trainerAvailability,
+  loadTrainingStats,
+  artifactTrainedAt,
 };
