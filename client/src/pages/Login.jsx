@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { API_BASE } from '../api';
 import {
   AlertCircle,
+  ArrowRight,
   BookOpen,
   Eye,
   EyeOff,
@@ -161,10 +162,10 @@ export default function Login({ theme, setTheme }) {
 
       {/* Full-bleed asymmetric split */}
       <main className="grid flex-1 lg:grid-cols-[1.25fr_1fr]">
-        {/* Left column — Institutional watermark hero */}
+        {/* Left column — Institutional watermark hero (desktop only) */}
         <section
           aria-label="Institutional identification"
-          className="relative flex flex-col justify-between overflow-hidden border-b border-line bg-canvas px-6 py-8 sm:px-12 lg:border-b-0 lg:border-r lg:px-14 lg:py-10"
+          className="relative hidden flex-col justify-between overflow-hidden border-r border-line bg-canvas px-14 py-10 lg:flex"
         >
           <p className="relative z-10 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
             Republic of the Philippines
@@ -353,6 +354,17 @@ export default function Login({ theme, setTheme }) {
                 </Button>
               </div>
             )}
+          </div>
+
+          <div className="mt-6 w-full border-t border-line pt-5 text-center">
+            <p className="text-xs text-ink-muted mb-2.5">Not a staff member?</p>
+            <Link
+              to="/public-books"
+              className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface-subtle px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-subtle/80 hover:text-accent-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
+            >
+              <span>Browse public books</span>
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
           </div>
 
           <footer className="pt-8 text-center text-[11px] leading-relaxed text-ink-muted">
