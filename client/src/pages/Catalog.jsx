@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   LayoutGrid,
@@ -13,7 +13,7 @@ import { isAdmin } from '../lib/session.js';
 import { cn } from '../lib/cn.js';
 import { Badge } from '../components/ui/badge.jsx';
 import { SpineCover } from '../components/ui/book-cover.jsx';
-import { Button } from '../components/ui/button.jsx';
+import { Button, buttonVariants } from '../components/ui/button.jsx';
 import { EmptyState } from '../components/ui/empty-state.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { PageHeader } from '../components/ui/page-header.jsx';
@@ -130,7 +130,7 @@ function groupByTitle(items) {
       byTitle.set(key, g);
       groups.push(g);
     }
-    g.copies.push(r);
+    if (r.copyCode) g.copies.push(r);
   });
   return groups;
 }
@@ -166,24 +166,28 @@ export default function Catalog() {
   };
 
   const genres = Array.from(new Set(rows.map((r) => r.genre).filter(Boolean))).sort();
+  // Group by title first so multi-copy availability reflects true inventory under every filter.
   const allGroups = groupByTitle(rows);
   const totalCopies = rows.filter((r) => r.copyCode).length;
+  const availCount = (copies) => copies.filter((c) => c.status === 'Available').length;
+  const query = q.trim().toLowerCase();
 
-  const list = rows.filter((r) => {
-    const matchQuery = `${r.title || ''} ${r.author || ''} ${r.copyCode || ''} ${r.classification || ''}`
-      .toLowerCase()
-      .includes(q.toLowerCase());
+  const groups = allGroups.filter((g) => {
+    const matchQuery =
+      !query ||
+      [g.title, g.author, g.classification, ...g.copies.map((c) => c.copyCode)].some((v) =>
+        String(v || '').toLowerCase().includes(query)
+      );
+    const avail = availCount(g.copies);
     const matchStatus =
       !statusFilter ||
-      (statusFilter === 'Available' ? r.status === 'Available' : r.status !== 'Available');
-    const matchGenre = !genreFilter || r.genre === genreFilter;
+      (statusFilter === 'Available'
+        ? avail > 0
+        : g.copies.some((c) => c.status !== 'Available'));
+    const matchGenre = !genreFilter || g.genre === genreFilter;
     return matchQuery && matchStatus && matchGenre;
   });
 
-  // One card/row per title family (case-insensitive); individual copies live on the detail page.
-  const groups = groupByTitle(list);
-
-  const availCount = (copies) => copies.filter((c) => c.status === 'Available').length;
   const callOrCodeLabel = (g) => {
     if (g.classification) return g.classification;
     const firstCode = g.copies[0]?.copyCode;
@@ -342,16 +346,7 @@ export default function Catalog() {
               return (
                 <article
                   key={g.key}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => navigate(`/catalog/book/${g.id}`)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      navigate(`/catalog/book/${g.id}`);
-                    }
-                  }}
-                  className="card-hover group flex cursor-pointer flex-col justify-between gap-4 rounded-xl border border-line bg-surface p-5 outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
+                  className="card-hover group relative flex flex-col justify-between gap-4 rounded-xl border border-line bg-surface p-5 focus-within:ring-[3px] focus-within:ring-accent/25"
                 >
                   <div className="space-y-3.5">
                     <div className="flex items-start justify-between gap-3">
@@ -377,7 +372,12 @@ export default function Catalog() {
                         className="line-clamp-2 font-display text-sm font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-accent-ink"
                         title={g.title}
                       >
-                        {g.title}
+                        <Link
+                          to={`/catalog/book/${g.id}`}
+                          className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none"
+                        >
+                          {g.title}
+                        </Link>
                       </h2>
                       <p className="truncate text-xs text-ink-muted">{g.author}</p>
                       <div className="pt-1">
@@ -408,17 +408,16 @@ export default function Catalog() {
                     </div>
 
                     <div className="flex items-center justify-end">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/catalog/book/${g.id}`);
-                        }}
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          buttonVariants({ size: 'sm', variant: 'outline' }),
+                          'pointer-events-none'
+                        )}
                       >
                         <BookOpen className="size-3.5 text-accent-ink" aria-hidden="true" />
                         View copies
-                      </Button>
+                      </span>
                     </div>
                   </div>
                 </article>
