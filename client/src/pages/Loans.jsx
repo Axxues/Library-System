@@ -11,20 +11,22 @@ import {
 } from 'lucide-react';
 import { api } from '../api.js';
 import { cn } from '../lib/cn.js';
-import { Cover, hue, initials } from '../cover.jsx';
 import { Badge } from '../components/ui/badge.jsx';
+import { SpineCover } from '../components/ui/book-cover.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
-import { Input } from '../components/ui/input.jsx';
 import { EmptyState } from '../components/ui/empty-state.jsx';
+import { Input } from '../components/ui/input.jsx';
+import { PageHeader } from '../components/ui/page-header.jsx';
+import { Panel } from '../components/ui/panel.jsx';
 import { Skeleton, SkeletonCover } from '../components/ui/skeleton.jsx';
 import {
   Table,
-  TableHeader,
   TableBody,
-  TableRow,
-  TableHead,
   TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '../components/ui/table.jsx';
 
 const TABS = [
@@ -34,7 +36,10 @@ const TABS = [
   { key: 'returned', label: 'Returned' },
 ];
 
-const fmt = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
+const fmt = (d) =>
+  d
+    ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+    : '—';
 
 function getDueInfo(dueAt, returnAt) {
   if (returnAt) {
@@ -50,37 +55,23 @@ function getDueInfo(dueAt, returnAt) {
     const daysLate = Math.abs(diffDays);
     return { text: `${daysLate} day${daysLate === 1 ? '' : 's'} overdue`, variant: 'destructive', status: 'Overdue' };
   }
-  if (diffDays === 0) return { text: 'Due today', variant: 'warning', status: 'Due Today' };
+  if (diffDays === 0) return { text: 'Due today', variant: 'warning', status: 'Due today' };
   if (diffDays <= 3) return { text: `Due in ${diffDays} day${diffDays === 1 ? '' : 's'}`, variant: 'warning', status: 'Borrowed' };
   return { text: `Due in ${diffDays} days`, variant: 'neutral', status: 'Borrowed' };
 }
 
 const chipTone = {
-  destructive: 'border-destructive/30 bg-destructive/10 text-destructive',
-  warning: 'border-warning/30 bg-warning/10 text-warning',
-  success: 'border-success/30 bg-success/10 text-success',
-  neutral: 'border-line bg-canvas text-muted-foreground',
+  destructive: 'border-destructive/25 bg-destructive/[0.12] text-destructive-ink',
+  warning: 'border-warning/25 bg-warning/[0.12] text-warning-ink',
+  success: 'border-success/25 bg-success/[0.12] text-success-ink',
+  neutral: 'border-line bg-surface-subtle text-ink-muted',
 };
 
-/* Flat genre-coloured spine for titles without an uploaded cover. */
-function SpineCover({ title, genre, src, size = 'sm' }) {
-  if (src) return <Cover title={title} size={size} src={src} />;
-  const h = hue(genre || title);
-  const dims = { sm: 'h-11 w-8 text-[10px]', md: 'h-20 w-14 text-sm' }[size] || 'h-11 w-8 text-[10px]';
-  return (
-    <span
-      aria-hidden="true"
-      className={cn('inline-flex shrink-0 overflow-hidden rounded-sm border border-line shadow-xs', dims)}
-      style={{ backgroundColor: `hsl(${h} 32% 30%)`, color: `hsl(${h} 55% 92%)` }}
-    >
-      <span className="w-1.5 shrink-0" style={{ backgroundColor: `hsl(${h} 58% 48%)` }} />
-      <span className="flex flex-1 items-center justify-center font-semibold">{initials(title)}</span>
-    </span>
-  );
-}
-
-function Panel({ className, children }) {
-  return <section className={cn('min-w-0 rounded-md border border-line bg-surface p-5 shadow-card sm:p-6', className)}>{children}</section>;
+function statusBadgeVariant(variant) {
+  if (variant === 'destructive') return 'destructive';
+  if (variant === 'success') return 'success';
+  if (variant === 'warning') return 'warning';
+  return 'info';
 }
 
 function LoansTableSkeleton() {
@@ -101,10 +92,10 @@ function LoansTableSkeleton() {
           <TableRow key={i}>
             <TableCell>
               <div className="flex items-center gap-2.5">
-                <Skeleton className="size-8 rounded-sm" />
+                <Skeleton className="size-8 rounded-md" />
                 <div className="space-y-1.5">
-                  <Skeleton className="h-4 w-28 rounded-sm" />
-                  <Skeleton className="h-3 w-16 rounded-sm" />
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-3 w-16" />
                 </div>
               </div>
             </TableCell>
@@ -112,20 +103,20 @@ function LoansTableSkeleton() {
               <div className="flex items-center gap-3">
                 <SkeletonCover size="sm" />
                 <div className="space-y-1.5">
-                  <Skeleton className="h-4 w-40 rounded-sm" />
-                  <Skeleton className="h-3 w-20 rounded-sm" />
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-3 w-20" />
                 </div>
               </div>
             </TableCell>
-            <TableCell><Skeleton className="h-4 w-24 rounded-sm" /></TableCell>
+            <TableCell><Skeleton className="h-4 w-24" /></TableCell>
             <TableCell>
               <div className="space-y-1.5">
-                <Skeleton className="h-4 w-24 rounded-sm" />
+                <Skeleton className="h-4 w-24" />
                 <Skeleton className="h-5 w-24 rounded-full" />
               </div>
             </TableCell>
             <TableCell><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
-            <TableCell className="text-right"><Skeleton className="ml-auto h-8 w-24 rounded-sm" /></TableCell>
+            <TableCell className="text-right"><Skeleton className="ml-auto h-8 w-24 rounded-md" /></TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -188,9 +179,11 @@ export default function Loans() {
   useEffect(() => {
     fetchLoans('').finally(() => setLoading(false));
     refreshCounts();
-    api('/api/patrons').then((d) => {
-      if (Array.isArray(d)) setPatronMap(Object.fromEntries(d.map((p) => [p.code, p.name])));
-    }).catch(() => {});
+    api('/api/patrons')
+      .then((d) => {
+        if (Array.isArray(d)) setPatronMap(Object.fromEntries(d.map((p) => [p.code, p.name])));
+      })
+      .catch(() => {});
   }, []);
 
   // One-click check-in: the button closes the loan immediately, then the tab counts refresh.
@@ -223,27 +216,30 @@ export default function Loans() {
   };
 
   const list = rows.filter((l) => {
-    const searchString = `${l.patronCode || ''} ${l.patronName || ''} ${l.title || ''} ${l.copyCode || ''}`.toLowerCase();
+    const searchString = `${l.patronCode || ''} ${l.patronName || ''} ${patronMap[l.patronCode] || ''} ${l.title || ''} ${l.copyCode || ''}`.toLowerCase();
     return searchString.includes(q.toLowerCase());
   });
 
   return (
     <div className="space-y-6 text-ink">
-      {/* Masthead — the page's single serif moment. */}
-      <header className="rounded-md border border-line bg-surface p-5 shadow-card sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent">Circulation activity &amp; tracking</p>
-        <h1 className="mt-1.5 font-serif text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-[2rem]">Borrowing activity log</h1>
-        <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-          Monitor circulation records, watch approaching due dates, and check in returned copies in one click.
-        </p>
-      </header>
+      <PageHeader
+        context="Circulation activity & tracking"
+        title="Borrowing activity log"
+        description="Monitor circulation records, watch approaching due dates, and check in returned copies in one click."
+        badge={<Badge variant="neutral"><span className="tabular-nums">{counts.all}</span> records</Badge>}
+      />
 
-      {/* Status tabs with live counts + search. */}
-      <Panel className="space-y-4 p-4 sm:p-4">
+      {/* Unified toolbar: segmented filter pill tabs with live counts + search */}
+      <Panel padding="sm">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1 rounded-sm border border-line bg-canvas p-1" role="tablist" aria-label="Loan status">
+          <div
+            className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1"
+            role="tablist"
+            aria-label="Loan status"
+          >
             {TABS.map((tab) => {
               const active = f === tab.key;
+              const count = counts[tab.key || 'all'] || 0;
               return (
                 <button
                   key={tab.key || 'all'}
@@ -252,27 +248,47 @@ export default function Loans() {
                   aria-selected={active}
                   onClick={() => switchTab(tab.key)}
                   className={cn(
-                    'rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors active:scale-[0.98]',
+                    'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors outline-none active:scale-[0.98] focus-visible:ring-[3px] focus-visible:ring-accent/25',
                     active
                       ? tab.key === 'overdue'
-                        ? 'bg-surface text-destructive shadow-xs'
+                        ? 'bg-surface text-destructive-ink shadow-xs'
                         : tab.key === 'returned'
-                        ? 'bg-surface text-success shadow-xs'
-                        : 'bg-surface text-accent shadow-xs'
-                      : 'text-muted-foreground hover:text-ink'
+                        ? 'bg-surface text-success-ink shadow-xs'
+                        : 'bg-surface text-accent-ink shadow-xs'
+                      : 'text-ink-muted hover:text-ink'
                   )}
                 >
-                  {tab.label} ({counts[tab.key || 'all'] || 0})
+                  <span>{tab.label}</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none',
+                      active ? 'bg-surface-subtle text-ink' : 'bg-surface/70 text-ink-muted'
+                    )}
+                  >
+                    {count}
+                  </span>
                 </button>
               );
             })}
           </div>
+
           <div className="relative w-full lg:max-w-sm">
-            <Input placeholder="Search patron, title, or barcode…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
-            <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+            <Input
+              placeholder="Search patron, title, or barcode…"
+              aria-label="Search loans by patron, title, or barcode"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className="pl-9 pr-9"
+            />
+            <Search className="pointer-events-none absolute left-3 top-3 size-4 text-ink-muted" aria-hidden="true" />
             {q && (
-              <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-2.5 top-2.5 text-muted-foreground transition-colors hover:text-accent">
-                <X className="size-4" />
+              <button
+                type="button"
+                onClick={() => setQ('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-2.5 rounded-md p-0.5 text-ink-muted transition-colors hover:text-accent-ink outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
+              >
+                <X className="size-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -283,17 +299,23 @@ export default function Loans() {
         <div
           role="status"
           className={cn(
-            'flex items-center gap-2 rounded-sm border px-3 py-2 text-xs',
-            notice.ok ? 'border-success/30 bg-success/10 text-success' : 'border-destructive/30 bg-destructive/10 text-destructive'
+            'flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs font-medium',
+            notice.ok
+              ? 'border-success/25 bg-success/[0.12] text-success-ink'
+              : 'border-destructive/25 bg-destructive/[0.12] text-destructive-ink'
           )}
         >
-          {notice.ok ? <CheckCircle2 className="size-4" /> : <AlertCircle className="size-4" />}
-          {notice.text}
+          {notice.ok ? (
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>{notice.text}</span>
         </div>
       )}
 
-      {/* Circulation table */}
-      <div className="animate-fade-in overflow-hidden rounded-md border border-line bg-surface shadow-card">
+      {/* Full-width hairline ledger table */}
+      <div className="animate-fade-in overflow-hidden rounded-xl border border-line bg-surface">
         {loading ? (
           <LoansTableSkeleton />
         ) : list.length > 0 ? (
@@ -315,44 +337,63 @@ export default function Loans() {
                   <TableRow key={l.id} className="group">
                     <TableCell>
                       <div className="flex items-center gap-2.5">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-line bg-accent-soft font-mono text-[11px] font-bold text-accent">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-accent-soft font-mono text-xs font-semibold text-accent-ink">
                           {(l.patronCode || 'P').slice(-2)}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-bold text-ink">{nameFor(l)}</p>
-                          <p className="font-mono text-[11px] text-muted-foreground">{l.patronCode}</p>
+                          <p className="truncate text-xs font-semibold text-ink">{nameFor(l)}</p>
+                          <p className="font-mono text-[11px] text-ink-muted">{l.patronCode}</p>
                         </div>
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <SpineCover title={l.title} genre={l.genre} />
+                        <SpineCover title={l.title} genre={l.genre} src={l.coverUrl} size="sm" />
                         <div className="min-w-0 max-w-[260px]">
-                          <p className="truncate text-sm font-semibold text-ink transition-colors group-hover:text-accent" title={l.title || l.copyCode}>{l.title || l.copyCode}</p>
-                          <p className="font-mono text-xs text-muted-foreground">{l.copyCode}</p>
+                          <p
+                            className="truncate text-sm font-semibold text-ink transition-colors group-hover:text-accent-ink"
+                            title={l.title || l.copyCode}
+                          >
+                            {l.title || l.copyCode}
+                          </p>
+                          <p className="font-mono text-xs text-ink-muted">{l.copyCode}</p>
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{fmt(l.checkoutAt)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs tabular-nums text-ink-muted">
+                      {fmt(l.checkoutAt)}
+                    </TableCell>
                     <TableCell>
                       <div className="space-y-1">
-                        <p className="flex items-center gap-1 whitespace-nowrap text-xs font-medium text-ink">
-                          <Clock className="size-3 text-muted-foreground" /> {fmt(l.dueAt)}
+                        <p className="flex items-center gap-1.5 whitespace-nowrap text-xs font-medium tabular-nums text-ink">
+                          <Clock className="size-3 text-ink-muted" aria-hidden="true" />
+                          <span>{fmt(l.dueAt)}</span>
                         </p>
-                        <span className={cn('inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap', chipTone[dueInfo.variant] || chipTone.neutral)}>
+                        <span
+                          className={cn(
+                            'inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums',
+                            chipTone[dueInfo.variant] || chipTone.neutral
+                          )}
+                        >
                           {dueInfo.text}
                         </span>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={dueInfo.variant === 'destructive' ? 'destructive' : dueInfo.variant === 'success' ? 'success' : 'warning'} statusDot>
+                      <Badge variant={statusBadgeVariant(dueInfo.variant)} statusDot>
                         {dueInfo.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <Button size="sm" variant="ghost" onClick={() => setDetailLoan(l)} aria-label={`Details for ${l.title || l.copyCode}`}>
-                          <Eye className="size-3.5 text-accent" />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setDetailLoan(l)}
+                          aria-label={`Details for ${l.title || l.copyCode}`}
+                          title="View details"
+                        >
+                          <Eye className="size-3.5 text-accent-ink" aria-hidden="true" />
                           <span className="sr-only">Details</span>
                         </Button>
                         {!l.returnAt && (
@@ -364,7 +405,7 @@ export default function Loans() {
                             aria-label={`One-click check-in for ${l.title || l.copyCode}`}
                             title="One-click check-in"
                           >
-                            <RotateCcw className="size-3.5 text-accent" />
+                            <RotateCcw className="size-3.5 text-accent-ink" aria-hidden="true" />
                             {actionBusy === l.id ? 'Checking in…' : 'Check in'}
                           </Button>
                         )}
@@ -382,57 +423,90 @@ export default function Loans() {
               title="No circulation records found"
               description="No loans match the selected status tab or search. Reset the filters to see the full activity log."
               actionText="Reset filters"
-              onAction={() => { switchTab(''); setQ(''); }}
+              onAction={() => {
+                switchTab('');
+                setQ('');
+              }}
             />
           </div>
         )}
       </div>
 
-      {/* Loan details */}
+      {/* Loan Detail Dialog */}
       <Dialog open={!!detailLoan} onClose={() => setDetailLoan(null)}>
-        {detailLoan && (
-          <div className="max-h-[calc(100vh-5rem)] space-y-4 overflow-y-auto pr-1">
-            <div className="border-b border-line pb-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-accent">Circulation details</p>
-              <h2 className="mt-1 text-sm font-bold text-ink">Borrowed book, borrower, and loan dates</h2>
-            </div>
-            <div className="flex items-center gap-3">
-              <SpineCover title={detailLoan.title} genre={detailLoan.genre} size="md" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-ink">{detailLoan.title || detailLoan.copyCode}</p>
-                <p className="font-mono text-xs text-muted-foreground">{detailLoan.copyCode}</p>
+        {detailLoan && (() => {
+          const detailDue = getDueInfo(detailLoan.dueAt, detailLoan.returnAt);
+          return (
+            <div className="max-h-[calc(100vh-5rem)] space-y-4 overflow-y-auto pr-1">
+              <div className="border-b border-line pb-3">
+                <p className="text-xs font-medium text-accent-ink">Circulation details</p>
+                <h2 className="mt-1 font-display text-base font-semibold tracking-tight text-ink">
+                  Borrowed book, borrower, and loan dates
+                </h2>
               </div>
-              <Badge variant={detailLoan.returnAt ? 'success' : getDueInfo(detailLoan.dueAt).variant === 'destructive' ? 'destructive' : 'warning'} statusDot>
-                {detailLoan.returnAt ? 'Returned' : getDueInfo(detailLoan.dueAt).status}
-              </Badge>
-            </div>
-            <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 rounded-sm border border-line bg-canvas p-4 text-xs sm:grid-cols-[130px_1fr]">
-              <dt className="text-muted-foreground">Borrower</dt><dd className="font-semibold text-ink">{nameFor(detailLoan)}</dd>
-              <dt className="text-muted-foreground">Borrowed</dt><dd className="text-ink">{fmt(detailLoan.checkoutAt)}</dd>
-              <dt className="text-muted-foreground">Due</dt><dd className="text-ink">{fmt(detailLoan.dueAt)}</dd>
-              <dt className="text-muted-foreground">Timeline</dt>
-              <dd>
-                <span className={cn('inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold', chipTone[getDueInfo(detailLoan.dueAt, detailLoan.returnAt).variant])}>
-                  {getDueInfo(detailLoan.dueAt, detailLoan.returnAt).text}
-                </span>
-              </dd>
-              <dt className="text-muted-foreground">Returned</dt><dd className="text-ink">{detailLoan.returnAt ? fmt(detailLoan.returnAt) : 'Not yet returned'}</dd>
-            </dl>
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
-              {!detailLoan.returnAt && (
-                <Button
-                  variant="outline"
-                  disabled={actionBusy === detailLoan.id}
-                  onClick={() => { handleReturn(detailLoan); setDetailLoan(null); }}
-                  aria-label="One-click check-in"
-                >
-                  <RotateCcw className="size-4 text-accent" /> Check in
+
+              <div className="flex items-center gap-3">
+                <SpineCover title={detailLoan.title} genre={detailLoan.genre} src={detailLoan.coverUrl} size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-ink">{detailLoan.title || detailLoan.copyCode}</p>
+                  <p className="font-mono text-xs text-ink-muted">{detailLoan.copyCode}</p>
+                </div>
+                <Badge variant={statusBadgeVariant(detailDue.variant)} statusDot>
+                  {detailDue.status}
+                </Badge>
+              </div>
+
+              <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2.5 rounded-lg border border-line bg-surface-subtle/50 p-4 text-xs sm:grid-cols-[130px_1fr]">
+                <dt className="text-ink-muted">Borrower</dt>
+                <dd className="font-semibold text-ink">
+                  {nameFor(detailLoan)}
+                  {detailLoan.patronCode && (
+                    <span className="ml-2 font-mono font-normal text-ink-muted">{detailLoan.patronCode}</span>
+                  )}
+                </dd>
+                <dt className="text-ink-muted">Checked out</dt>
+                <dd className="tabular-nums text-ink">{fmt(detailLoan.checkoutAt)}</dd>
+                <dt className="text-ink-muted">Due date</dt>
+                <dd className="tabular-nums text-ink">{fmt(detailLoan.dueAt)}</dd>
+                <dt className="text-ink-muted">Timeline</dt>
+                <dd>
+                  <span
+                    className={cn(
+                      'inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums',
+                      chipTone[detailDue.variant]
+                    )}
+                  >
+                    {detailDue.text}
+                  </span>
+                </dd>
+                <dt className="text-ink-muted">Returned</dt>
+                <dd className="tabular-nums text-ink">
+                  {detailLoan.returnAt ? fmt(detailLoan.returnAt) : 'Not yet returned'}
+                </dd>
+              </dl>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+                {!detailLoan.returnAt && (
+                  <Button
+                    variant="outline"
+                    disabled={actionBusy === detailLoan.id}
+                    onClick={() => {
+                      handleReturn(detailLoan);
+                      setDetailLoan(null);
+                    }}
+                    aria-label="One-click check-in"
+                  >
+                    <RotateCcw className="size-4 text-accent-ink" aria-hidden="true" />
+                    Check in
+                  </Button>
+                )}
+                <Button variant="outline" onClick={() => setDetailLoan(null)}>
+                  Close
                 </Button>
-              )}
-              <Button variant="outline" onClick={() => setDetailLoan(null)}>Close</Button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </Dialog>
     </div>
   );
