@@ -48,15 +48,23 @@ The prefix is the single most common mistake. If your username has no dot in it,
 
 ### 1.3 Create the tables
 
-Run this on your own machine, from the repo. Use a real terminal, not PowerShell ISE.
+Run this from the repo, on your own machine. Pick the block that matches your shell — `export` does
+**not** work in Windows `cmd`, which is the default terminal on most PCs.
 
-```bash
+**Windows `cmd`** (the one with the `D:\...>` prompt):
+
+```cmd
 cd server
+set "DB_HOST=gateway01.ap-southeast-1.prod.aws.tidbcloud.com"
+set "DB_PORT=4000"
+set "DB_USER=3pTAoNNegb47Uc8.root"
+set "DB_PASSWORD=the-generated-password"
+set "DB_NAME=librarydb"
+set "DB_SSL=required"
+node scripts/bootstrap-cloud.js --seed
+```
 
-export DB_HOST='gateway01.ap-southeast-1.prod.aws.tidbcloud.com'
-export DB_PORT=4000
-Run this on your own machine, from the repo. Use a real terminal, not PowerShell ISE. The lines
-starting with `#` are comments — do not type them.
+**Git Bash, macOS, Linux:**
 
 ```bash
 cd server
@@ -74,7 +82,11 @@ export DB_SSL=required
 node scripts/bootstrap-cloud.js --seed
 ```
 
-On Windows `cmd`, use `set VAR=value` instead of `export`. On PowerShell, `$env:DB_HOST='...'`.
+**PowerShell:** `$env:DB_HOST='gateway01...'`, one line per variable, then the same `node` command.
+
+Keep the quotes in `set "VAR=value"` — that form stops a trailing space from becoming part of the
+value. Do not put spaces around the `=`. Variables set this way live only in that one terminal
+window; closing it forgets them.
 
 **No `DB_ADMIN_USER` / `DB_ADMIN_PASSWORD` needed.** Those two exist for the library PC, where
 `.env` runs as a limited account that may only SELECT/INSERT/UPDATE. On TiDB your `<prefix>.root` user
