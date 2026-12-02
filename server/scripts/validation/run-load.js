@@ -18,7 +18,7 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > -
   if (!fs.existsSync(MODEL_FULL)) throw new Error('MODEL_FULL missing: run eval-effectiveness.js first');
   const pool = mysql.createPool({
     host: process.env.DB_HOST || '127.0.0.1', port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || 'root', password: process.env.DB_PASSWORD || '', database: TEST_DB, connectionLimit: 2,
+    ...require('../db-admin').adminConfig(), database: TEST_DB, connectionLimit: 2,
   });
   // --attach reuses an already-running test API (e.g. while browser tabs are open).
   fs.mkdirSync(TMP_DIR, { recursive: true });

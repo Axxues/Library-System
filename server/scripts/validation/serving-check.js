@@ -100,7 +100,7 @@ if (require.main === module) {
   (async () => {
     const conn = await mysql.createConnection({
       host: process.env.DB_HOST || '127.0.0.1', port: Number(process.env.DB_PORT || 3306),
-      user: process.env.DB_USER || 'root', password: process.env.DB_PASSWORD || '', database: TEST_DB,
+      ...require('../db-admin').adminConfig(), database: TEST_DB,
     });
     const ALL = 'P-ALLTITLES';
     let api;

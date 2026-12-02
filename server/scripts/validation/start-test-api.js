@@ -27,6 +27,8 @@ async function startTestApi({ modelPath = MODEL_FULL, env = {} } = {}) {
     env: {
       ...process.env,
       DB_NAME: TEST_DB,
+      DB_USER: require('../db-admin').adminConfig().user,
+      DB_PASSWORD: require('../db-admin').adminConfig().password,
       PORT: String(TEST_PORT),
       ML_AUTO_TRAIN: '0',
       ML_MODEL_PATH: modelPath,

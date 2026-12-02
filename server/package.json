@@ -8,7 +8,11 @@
     "demo:profile": "node scripts/demo-profile.js",
     "export:training": "node export-training-data.js",
     "ml:train": "node export-training-data.js && python ../ml/train.py --input ../ml/data/training.json --output ml/artifacts/model.json --real",
-    "db:reconcile": "node scripts/reconcile.js"
+    "db:reconcile": "node scripts/reconcile.js",
+    "backup": "node scripts/backup.js",
+    "backup:verify": "node scripts/backup.js --verify",
+    "harden": "node scripts/harden-env.js",
+    "check:deploy": "node scripts/check-deploy.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

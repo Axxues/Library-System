@@ -10,3 +10,8 @@ client/dist/
 ml/data/training.json
 __pycache__/
 *.pyc
+
+# Database dumps contain patron data: never commit them.
+backups/
+*.sql.partial
+logs/

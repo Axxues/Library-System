@@ -21,11 +21,14 @@ const TABLES = ['Users', 'Patrons', 'Books', 'BookCopies', 'Loans', 'Logs'];
 const backupName = (t) => `__test_backup_${t}`;
 
 const mysql = require('mysql2/promise');
+const { adminConfig } = require('./db-admin');
+// The API and the tests run with admin credentials against the (test) database; the limited
+// DB_USER only has rights on the production database.
+const childEnv = { ...process.env, DB_USER: adminConfig().user, DB_PASSWORD: adminConfig().password };
 const dbConfig = {
   host: process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
+  ...adminConfig(),
   database: DB_NAME,
   multipleStatements: true,
 };
@@ -74,7 +77,7 @@ async function apiUp() {
 
 function startServer() {
   const child = spawn(process.execPath, [path.join(ROOT, 'index.js')], {
-    cwd: ROOT, env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
   child.stdout.on('data', (d) => { log += d.toString(); });
@@ -93,7 +96,7 @@ async function waitReady(server) {
 
 function runTests() {
   const child = spawn(process.execPath, ['--test', '--test-concurrency=1'], {
-    cwd: ROOT, env: { ...process.env }, stdio: 'inherit',
+    cwd: ROOT, env: childEnv, stdio: 'inherit',
   });
   return new Promise((resolve) => child.on('exit', (code) => resolve(code ?? 1)));
 }

@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const express = require('express');
 const cors = require('cors');
 
@@ -16,6 +18,22 @@ app.use('/api/qr', require('./routes/qr.routes'));
 app.use('/api/circulation', require('./routes/circulation.routes'));
 app.use('/api/settings', require('./routes/settings.routes'));
 app.use('/api/profile', require('./routes/profile.routes'));
+
+// Serve the built client from the same process (one origin, no CORS, one thing to start).
+// Skipped when no build exists, so development with the Vite server is unchanged.
+const CLIENT_DIST = process.env.CLIENT_DIST || path.join(__dirname, '..', 'client', 'dist');
+const CLIENT_INDEX = path.join(CLIENT_DIST, 'index.html');
+if (fs.existsSync(CLIENT_INDEX)) {
+  // Vite fingerprints everything under /assets, so it can be cached for a year.
+  app.use('/assets', express.static(path.join(CLIENT_DIST, 'assets'), { immutable: true, maxAge: '365d', fallthrough: false }));
+  app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h' }));
+  // Client-side routes (/lookup, /desk, ...) must survive a browser reload.
+  app.get('/{*clientRoute}', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(CLIENT_INDEX);
+  });
+}
 
 app.use((req, res) => res.status(404).json({ error: 'not found' }));
 
