@@ -10,6 +10,9 @@ test('assertTestDb refuses the real database and accepts the test database', () 
   const { assertTestDb } = require('../scripts/validation/config');
   assert.throws(() => assertTestDb('LibraryDB'), /test database/);
   assert.doesNotThrow(() => assertTestDb('LibraryDB_test'));
+  // MySQL on Windows reports database names lowercased.
+  assert.doesNotThrow(() => assertTestDb('librarydb_test'));
+  assert.throws(() => assertTestDb('librarydb'), /test database/);
 });
 
 test('rewriteDbName renames every bare LibraryDB and is idempotent', () => {

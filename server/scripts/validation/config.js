@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // Shared constants for the thesis-validation harness. Everything here targets
 // the isolated test database and a second API instance, never the live system.
 const os = require('node:os');
@@ -14,7 +14,7 @@ const MODEL_FULL = path.join(TMP_DIR, 'model-full.json');
 const BANNER = 'SYNTHETIC DATA - NOT THESIS RESULTS (pipeline verification only)';
 
 function assertTestDb(name) {
-  if (name !== TEST_DB) {
+  if (String(name).toLowerCase() !== TEST_DB.toLowerCase()) {
     throw new Error(`refusing to touch "${name}": validation scripts may only write to the test database ${TEST_DB}`);
   }
 }

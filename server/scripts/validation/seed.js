@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // Loads a generated dataset into LibraryDB_test (explicit ids, one transaction).
 const path = require('node:path');
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
