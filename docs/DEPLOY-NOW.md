@@ -192,12 +192,33 @@ Write down the URL. Phase 3 needs it.
 
 1. Go to <https://vercel.com> and sign in with GitHub.
 2. **Add New…** → **Project** → import `Library-System`.
-3. **Root Directory: leave it as the repository root. Do not set it to `client`.**
+
+   Vercel may show a monorepo screen offering "Import single project" for `client`, `ml` and `server`.
+   Pick **`client`**, then immediately correct the Root Directory as described next. Do **not** import
+   `server` (Vercel would try to run it as a serverless function; the API lives on Render) or `ml`
+   (Python with `implicit`/`numpy`/`scipy` — that belongs in GitHub Actions).
+
+3. **Root Directory: set it to the repository root, not `client`.**
 
    This matters. Three pages import `../../../shared/policy.json`, which lives outside `client/`.
-   Vercel does not upload files above the Root Directory, so building from `client/` fails with
-   `Could not resolve "../../../shared/policy.json"`. The root `vercel.json` already sets the install
-   command, build command and output directory, so Vercel needs no other configuration.
+   Vercel only uploads the Root Directory, so building from `client/` fails with
+   `Could not resolve "../../../shared/policy.json"`.
+
+   If Vercel offered you the monorepo screen, it has already set the Root Directory to `client`. Fix it
+   in **Settings → Build and Deployment → Root Directory → Edit**, and clear it to `./`.
+
+   The root `vercel.json` then supplies the install command, build command and output directory, so
+   nothing else needs configuring:
+
+   | Setting in `vercel.json` | Why |
+   |---|---|
+   | `installCommand: npm --prefix client ci --include=dev` | Vercel builds with `NODE_ENV=production`, and npm omits devDependencies when it is set. `vite` is one, so without `--include=dev` the build dies at `vite: not found`. |
+   | `buildCommand: npm --prefix client run build` | runs the token check, then Vite |
+   | `outputDirectory: client/dist` | relative to the repo root |
+   | `rewrites` | so `/lookup` and `/desk` survive a refresh |
+
+   Vercel's schema sets `additionalProperties: false`, so `vercel.json` cannot carry `//` comment keys —
+   the reasons live here instead.
 
 4. **Framework Preset:** `Other`. Do not pick Vite — `vercel.json` supplies the build, and the Vite
    preset would look for a `vite.config.js` at the root and fail.
@@ -390,6 +411,7 @@ or you will be reconciling duplicates by hand.
 | Site loads, all API calls fail | `CORS_ORIGIN` set to the wrong origin | fix the URL, or blank it to test |
 | Render says Live but nothing works | health check does not test the DB | `curl /api/health/deep` |
 | Build fails: `sh: 1: vite: not found` | `NODE_ENV=production` makes npm skip devDependencies | the blueprint's `--include=dev` handles it; if you edited the build command, put it back |
+| Vercel: `Invalid request: should NOT have additional property '//'` | `vercel.json` schema sets `additionalProperties: false`, so it cannot hold comment keys | remove any `//` or other unknown keys from `vercel.json` |
 | Build fails: `require is not defined` in `tailwind.config.js` | file mixed `export default` with CommonJS `require()` inside a `"type": "module"` package | fixed in `7988a8c` — keep client config files ESM-only |
 | Bootstrap connects as `root` instead of `<prefix>.root` | an older script loaded `server/.env` | `git pull` — the migration script no longer reads `.env` |
 | Everyone locked out after a few failed logins | `TRUST_PROXY` not set | it is set in `render.yaml`; confirm it in Environment |
