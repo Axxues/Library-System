@@ -1,0 +1,37 @@
+{
+  "sessions": [
+    { "name": "A", "ranking": ["a","b","c","d","e"], "relevant": ["b","d","z"],
+      "expected": {
+        "3":  { "precision": 0.3333333333333333, "recall": 0.3333333333333333, "mrr": 0.5 },
+        "5":  { "precision": 0.4, "recall": 0.6666666666666666, "mrr": 0.5 },
+        "10": { "precision": 0.2, "recall": 0.6666666666666666, "mrr": 0.5 } } },
+    { "name": "B", "ranking": ["a","b","c"], "relevant": [],
+      "expected": {
+        "3":  { "precision": 0, "recall": 0, "mrr": 0 },
+        "5":  { "precision": 0, "recall": 0, "mrr": 0 },
+        "10": { "precision": 0, "recall": 0, "mrr": 0 } } },
+    { "name": "C", "ranking": ["x","y","z"], "relevant": ["a","b"],
+      "expected": {
+        "3":  { "precision": 0, "recall": 0, "mrr": 0 },
+        "5":  { "precision": 0, "recall": 0, "mrr": 0 },
+        "10": { "precision": 0, "recall": 0, "mrr": 0 } } },
+    { "name": "D", "ranking": ["r","a","b"], "relevant": ["r"],
+      "expected": {
+        "3":  { "precision": 0.3333333333333333, "recall": 1, "mrr": 1 },
+        "5":  { "precision": 0.2, "recall": 1, "mrr": 1 },
+        "10": { "precision": 0.1, "recall": 1, "mrr": 1 } } },
+    { "name": "E", "ranking": ["a","b","c","d","e"], "relevant": ["e"],
+      "expected": {
+        "3":  { "precision": 0, "recall": 0, "mrr": 0 },
+        "5":  { "precision": 0.2, "recall": 1, "mrr": 0.2 },
+        "10": { "precision": 0.1, "recall": 1, "mrr": 0.2 } } }
+  ],
+  "aggregate": {
+    "names": ["A", "C", "D"],
+    "expected": {
+      "precision": { "3": 0.2222222222222222, "5": 0.2, "10": 0.1 },
+      "recall":    { "3": 0.4444444444444444, "5": 0.5555555555555556, "10": 0.5555555555555556 },
+      "mrr":       { "3": 0.5, "5": 0.5, "10": 0.5 }
+    }
+  }
+}
