@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // Deterministic synthetic dataset for the validation database. Synthetic by design:
 // results computed from it verify the pipeline, they are not thesis results.
 const DAY = 864e5;
@@ -84,25 +84,24 @@ function generateDataset({
 
   const start = now - months * 30 * DAY;
   const end = now - DAY;
-  const cutoff = new Date(start + 0.85 * (end - start));
   const busy = new Map(); // copyId -> [{from, to}]
   const free = (copyId, from, to) => !(busy.get(copyId) || []).some((iv) => from < iv.to && to > iv.from);
 
   const loans = [];
-  for (const p of patrons) {
+  const placeFor = (p, winStart) => {
     const n = counts.get(p.id);
-    const winStart = p.lateJoiner ? cutoff.getTime() : start;
     const step = (end - winStart) / n;
     for (let i = 0; i < n; i++) {
       const stepDays = step / DAY;
       const maxDur = Math.max(1, Math.min(14, Math.floor(stepDays) - 1));
       let placed = null;
-      for (let attempt = 0; attempt < 40 && !placed; attempt++) {
+      for (let attempt = 0; attempt < 200 && !placed; attempt++) {
         const dur = randInt(1, maxDur);
         const slack = Math.max(0, step - dur * DAY - 0.5 * DAY);
         const from = winStart + i * step + rand() * slack + (p.lateJoiner ? 1000 : 0);
         const to = from + dur * DAY;
-        const genre = rand() < 0.75 ? pick(p.favoriteGenres) : pick(GENRES);
+        // Widen to any genre if the favorites' copies are all busy in this slot.
+        const genre = attempt < 30 && rand() < 0.75 ? pick(p.favoriteGenres) : pick(GENRES);
         const pool = booksByGenre.get(genre);
         let r = rand() * pool.reduce((s, b) => s + b.weight, 0);
         let book = pool[pool.length - 1];
@@ -117,7 +116,14 @@ function generateDataset({
         checkoutAt: new Date(placed.from), dueAt: new Date(placed.from + 7 * DAY), returnAt: new Date(placed.to),
       });
     }
-  }
+  };
+  // Regular patrons first; late joiners start only after the 80% mark of the whole
+  // chronology, so a chronological 80/20 split leaves them with no training history.
+  for (const p of patrons.filter((x) => !x.lateJoiner)) placeFor(p, start);
+  loans.sort((a, b) => a.checkoutAt - b.checkoutAt);
+  const anchor = loans[Math.min(loans.length - 1, Math.ceil(0.8 * nLoans))];
+  const cutoff = new Date(anchor.checkoutAt.getTime() + 3600e3);
+  for (const p of patrons.filter((x) => x.lateJoiner)) placeFor(p, cutoff.getTime());
   loans.sort((a, b) => a.checkoutAt - b.checkoutAt);
   loans.forEach((l, i) => { l.id = i + 1; });
 
