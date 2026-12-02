@@ -1,13 +1,13 @@
 import { cn } from '../../lib/cn.js';
 
 /**
- * Base Skeleton primitive — flat paper surface with the CSS shimmer overlay.
+ * Base Skeleton primitive — subtle surface block with the CSS shimmer overlay.
  */
 export function Skeleton({ className, ...props }) {
   return (
     <div
       className={cn(
-        'animate-shimmer rounded-md bg-surface',
+        'animate-shimmer rounded-lg bg-surface-subtle',
         className
       )}
       {...props}
@@ -27,7 +27,7 @@ export function SkeletonCover({ size = 'md', className, ...props }) {
 
   return (
     <Skeleton
-      className={cn('shrink-0 shadow-xs', sizeClasses[size] || sizeClasses.md, className)}
+      className={cn('shrink-0', sizeClasses[size] || sizeClasses.md, className)}
       {...props}
     />
   );
@@ -46,7 +46,7 @@ export function SkeletonCircle({ size = 'md', className, ...props }) {
 
   return (
     <Skeleton
-      className={cn('rounded-full shrink-0', sizeClasses[size] || sizeClasses.md, className)}
+      className={cn('shrink-0 rounded-full', sizeClasses[size] || sizeClasses.md, className)}
       {...props}
     />
   );

@@ -4,7 +4,7 @@ import { cn } from "../../lib/cn.js";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Dialog({ open, onClose, children }) {
+export function Dialog({ open, onClose, className, children }) {
   const dialogRef = useRef(null);
   // Callers pass fresh closures on every render; keep the handler current
   // without re-running the focus effect (which would steal focus from inputs).
@@ -61,7 +61,8 @@ export function Dialog({ open, onClose, children }) {
         aria-modal="true"
         tabIndex={-1}
         className={cn(
-          "relative z-10 w-full max-w-2xl rounded-md border border-line bg-surface p-6 text-ink shadow-elevated animate-in zoom-in-95 fade-in duration-200 ease-out"
+          "relative z-10 w-full max-w-2xl rounded-xl border border-line bg-surface p-6 text-ink shadow-elevated animate-in zoom-in-95 fade-in duration-200 ease-out",
+          className
         )}
         onClick={(e) => e.stopPropagation()}
       >
