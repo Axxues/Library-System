@@ -8,7 +8,7 @@ Precision@K, Recall@K and MRR are implemented in `server/scripts/validation/metr
 ## Effectiveness
 Chronological 80/20 split: 4000 train / 1000 test loans; sessions: all 300, returning 260, cold-start 40.
 
-### all / strict relevance
+### all / strict held-out relevance (primary)
 
 | Ranker | P@3 | P@5 | P@10 | R@3 | R@5 | R@10 | MRR@3 | MRR@5 | MRR@10 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -16,7 +16,7 @@ Chronological 80/20 split: 4000 train / 1000 test loans; sessions: all 300, retu
 | trihybrid | 0.114 (Poor) | 0.094 (Poor) | 0.068 (Poor) | 0.126 (Unacceptable) | 0.175 (Unacceptable) | 0.241 (Unacceptable) | 0.205 (Poor) | 0.227 (Poor) | 0.244 (Poor) |
 | popularity | 0.052 (Poor) | 0.049 (Poor) | 0.049 (Poor) | 0.050 (Unacceptable) | 0.076 (Unacceptable) | 0.149 (Unacceptable) | 0.091 (Poor) | 0.106 (Poor) | 0.127 (Poor) |
 
-### all / thesis relevance
+### all / thesis metadata-affinity relevance (comparison only: any book sharing an author or genre with the history counts, so scores are inflated)
 
 | Ranker | P@3 | P@5 | P@10 | R@3 | R@5 | R@10 | MRR@3 | MRR@5 | MRR@10 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -24,7 +24,7 @@ Chronological 80/20 split: 4000 train / 1000 test loans; sessions: all 300, retu
 | trihybrid | 0.846 (Optimal) | 0.781 (Optimal) | 0.655 (Acceptable) | 0.080 (Unacceptable) | 0.121 (Unacceptable) | 0.199 (Unacceptable) | 0.889 (Optimal) | 0.896 (Optimal) | 0.902 (Optimal) |
 | popularity | 0.419 (Moderate) | 0.459 (Moderate) | 0.484 (Moderate) | 0.040 (Unacceptable) | 0.069 (Unacceptable) | 0.144 (Unacceptable) | 0.553 (Acceptable) | 0.584 (Acceptable) | 0.592 (Acceptable) |
 
-### returning / strict relevance
+### returning / strict held-out relevance (primary)
 
 | Ranker | P@3 | P@5 | P@10 | R@3 | R@5 | R@10 | MRR@3 | MRR@5 | MRR@10 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -32,7 +32,7 @@ Chronological 80/20 split: 4000 train / 1000 test loans; sessions: all 300, retu
 | trihybrid | 0.104 (Poor) | 0.083 (Poor) | 0.054 (Poor) | 0.132 (Unacceptable) | 0.183 (Unacceptable) | 0.241 (Unacceptable) | 0.192 (Poor) | 0.212 (Poor) | 0.225 (Poor) |
 | popularity | 0.032 (Poor) | 0.031 (Poor) | 0.031 (Poor) | 0.045 (Unacceptable) | 0.069 (Unacceptable) | 0.135 (Unacceptable) | 0.060 (Poor) | 0.072 (Poor) | 0.090 (Poor) |
 
-### returning / thesis relevance
+### returning / thesis metadata-affinity relevance (comparison only: any book sharing an author or genre with the history counts, so scores are inflated)
 
 | Ranker | P@3 | P@5 | P@10 | R@3 | R@5 | R@10 | MRR@3 | MRR@5 | MRR@10 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -40,7 +40,7 @@ Chronological 80/20 split: 4000 train / 1000 test loans; sessions: all 300, retu
 | trihybrid | 0.947 (Optimal) | 0.876 (Optimal) | 0.730 (Optimal) | 0.080 (Unacceptable) | 0.121 (Unacceptable) | 0.193 (Unacceptable) | 0.982 (Optimal) | 0.984 (Optimal) | 0.984 (Optimal) |
 | popularity | 0.455 (Moderate) | 0.504 (Acceptable) | 0.534 (Acceptable) | 0.033 (Unacceptable) | 0.061 (Unacceptable) | 0.129 (Unacceptable) | 0.594 (Acceptable) | 0.624 (Acceptable) | 0.626 (Acceptable) |
 
-### coldStart / strict relevance
+### coldStart / strict held-out relevance (primary)
 
 | Ranker | P@3 | P@5 | P@10 | R@3 | R@5 | R@10 | MRR@3 | MRR@5 | MRR@10 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -48,7 +48,7 @@ Chronological 80/20 split: 4000 train / 1000 test loans; sessions: all 300, retu
 | trihybrid | 0.183 (Poor) | 0.165 (Poor) | 0.162 (Poor) | 0.084 (Unacceptable) | 0.123 (Unacceptable) | 0.241 (Unacceptable) | 0.287 (Poor) | 0.328 (Moderate) | 0.372 (Moderate) |
 | popularity | 0.183 (Poor) | 0.165 (Poor) | 0.162 (Poor) | 0.084 (Unacceptable) | 0.123 (Unacceptable) | 0.241 (Unacceptable) | 0.287 (Poor) | 0.328 (Moderate) | 0.372 (Moderate) |
 
-### coldStart / thesis relevance
+### coldStart / thesis metadata-affinity relevance (comparison only: any book sharing an author or genre with the history counts, so scores are inflated)
 
 | Ranker | P@3 | P@5 | P@10 | R@3 | R@5 | R@10 | MRR@3 | MRR@5 | MRR@10 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -84,62 +84,62 @@ Limitations: the decoupled arm is built from existing endpoints. The only lookup
 ### 10 concurrent users (20s mixed workload)
 
 - Same-copy race: 1 success(es) (expected 1). Borrow-limit race: 3 (expected 3).
-- Invariants: clean. Logs added 3460 vs 3460 successful circulations.
-- Login storm (80 requests): {"200":52,"429":22,"503":6}. Model-file swap under load: {"ok":600}.
+- Invariants: clean. Logs added 3726 vs 3726 successful circulations.
+- Login storm (80 requests): {"200":58,"429":22}. Model-file swap under load: {"ok":564}.
 - Defects (5xx other than 503, unexpected 4xx, invalid recommendations): 0. This is not a capacity verdict: see the success and shed columns below.
 - Model-swap probe: good artifact stable = true, fallback observed for bad artifacts = true.
 - Client retries on 503 during the run: 0; open loans afterwards: 0.
 
 | Endpoint | requests | success | shed (503) | outcomes | p50 ok ms | p95 ok ms | p99 ok ms |
 |---|---|---|---|---|---|---|---|
-| checkout | 903 | 100.0% | 0.0% | ok: 903 | 51.15 | 297.57 | 656.11 |
-| return | 1126 | 100.0% | 0.0% | ok: 1126 | 40.74 | 239.93 | 417.52 |
-| hot-patron | 107 | 100.0% | 0.0% | ok: 107 | 58.77 | 339.77 | 456.47 |
-| hot-copy | 116 | 100.0% | 0.0% | ok: 116 | 51.09 | 441.96 | 722.32 |
-| kiosk-recs | 222 | 50.9% | 0.0% | ok: 113, rate-limited: 109 | 32.09 | 297.28 | 359.99 |
-| catalog-public | 444 | 100.0% | 0.0% | ok: 444 | 5.70 | 16.68 | 29.57 |
-| catalog | 222 | 100.0% | 0.0% | ok: 222 | 6.84 | 21.43 | 33.72 |
-| loans | 221 | 100.0% | 0.0% | ok: 221 | 40.23 | 69.09 | 77.92 |
+| checkout | 1039 | 100.0% | 0.0% | ok: 1039 | 45.12 | 264.74 | 514.00 |
+| return | 1295 | 100.0% | 0.0% | ok: 1295 | 33.72 | 212.29 | 353.97 |
+| hot-patron | 122 | 100.0% | 0.0% | ok: 122 | 49.35 | 231.89 | 309.63 |
+| hot-copy | 134 | 100.0% | 0.0% | ok: 134 | 40.00 | 283.49 | 476.01 |
+| kiosk-recs | 256 | 44.1% | 0.0% | ok: 113, rate-limited: 143 | 24.61 | 256.75 | 278.79 |
+| catalog-public | 512 | 100.0% | 0.0% | ok: 512 | 4.32 | 11.39 | 16.84 |
+| catalog | 256 | 100.0% | 0.0% | ok: 256 | 5.03 | 11.60 | 19.73 |
+| loans | 256 | 100.0% | 0.0% | ok: 256 | 33.97 | 43.45 | 49.12 |
 
 ### 50 concurrent users (20s mixed workload)
 
 - Same-copy race: 1 success(es) (expected 1). Borrow-limit race: 3 (expected 3).
-- Invariants: clean. Logs added 4176 vs 4176 successful circulations.
-- Login storm (80 requests): {"200":43,"429":22,"503":15}. Model-file swap under load: {"ok":972}.
+- Invariants: clean. Logs added 6164 vs 6164 successful circulations.
+- Login storm (80 requests): {"200":58,"429":22}. Model-file swap under load: {"ok":980}.
 - Defects (5xx other than 503, unexpected 4xx, invalid recommendations): 0. This is not a capacity verdict: see the success and shed columns below.
 - Model-swap probe: good artifact stable = true, fallback observed for bad artifacts = true.
-- Client retries on 503 during the run: 2166; open loans afterwards: 0.
+- Client retries on 503 during the run: 0; open loans afterwards: 0.
 
 | Endpoint | requests | success | shed (503) | outcomes | p50 ok ms | p95 ok ms | p99 ok ms |
 |---|---|---|---|---|---|---|---|
-| checkout | 2920 | 31.7% | 68.3% | backpressure: 1995, ok: 925 | 195.32 | 519.73 | 715.09 |
-| hot-copy | 374 | 20.6% | 67.9% | backpressure: 254, ok: 77, business-reject: 43 | 218.10 | 465.07 | 767.30 |
-| hot-patron | 344 | 32.0% | 67.2% | backpressure: 231, ok: 110, business-reject: 3 | 202.52 | 531.74 | 715.66 |
-| kiosk-recs | 707 | 5.1% | 10.9% | backpressure: 77, ok: 36, rate-limited: 594 | 105.98 | 515.74 | 525.48 |
-| catalog-public | 1414 | 28.4% | 71.6% | backpressure: 1013, ok: 401 | 67.93 | 229.08 | 418.29 |
-| return | 1112 | 100.0% | 0.0% | ok: 1112 | 193.33 | 450.94 | 685.32 |
-| catalog | 706 | 26.2% | 73.8% | backpressure: 521, ok: 185 | 121.49 | 361.90 | 537.61 |
-| loans | 706 | 29.2% | 70.8% | backpressure: 500, ok: 206 | 166.61 | 299.32 | 388.78 |
+| checkout | 1750 | 100.0% | 0.0% | ok: 1750 | 161.52 | 356.62 | 502.51 |
+| return | 2098 | 100.0% | 0.0% | ok: 2098 | 170.74 | 467.39 | 644.30 |
+| hot-copy | 217 | 70.0% | 0.0% | ok: 152, business-reject: 65 | 169.02 | 503.35 | 662.78 |
+| hot-patron | 207 | 94.7% | 0.0% | ok: 196, business-reject: 11 | 208.86 | 527.68 | 992.69 |
+| kiosk-recs | 419 | 27.0% | 0.0% | ok: 113, rate-limited: 306 | 71.51 | 108.51 | 122.96 |
+| catalog-public | 835 | 100.0% | 0.0% | ok: 835 | 48.42 | 76.46 | 92.84 |
+| catalog | 416 | 100.0% | 0.0% | ok: 416 | 89.05 | 130.86 | 163.61 |
+| loans | 415 | 100.0% | 0.0% | ok: 415 | 121.20 | 165.71 | 185.92 |
 
 ### 100 concurrent users (20s mixed workload)
 
 - Same-copy race: 1 success(es) (expected 1). Borrow-limit race: 3 (expected 3).
-- Invariants: clean. Logs added 4464 vs 4464 successful circulations.
-- Login storm (80 requests): {"200":52,"429":22,"503":6}. Model-file swap under load: {"ok":997}.
+- Invariants: clean. Logs added 6784 vs 6784 successful circulations.
+- Login storm (80 requests): {"200":58,"429":22}. Model-file swap under load: {"ok":1185}.
 - Defects (5xx other than 503, unexpected 4xx, invalid recommendations): 0. This is not a capacity verdict: see the success and shed columns below.
 - Model-swap probe: good artifact stable = true, fallback observed for bad artifacts = true.
-- Client retries on 503 during the run: 5728; open loans afterwards: 0.
+- Client retries on 503 during the run: 0; open loans afterwards: 0.
 
 | Endpoint | requests | success | shed (503) | outcomes | p50 ok ms | p95 ok ms | p99 ok ms |
 |---|---|---|---|---|---|---|---|
-| checkout | 7152 | 15.1% | 84.9% | backpressure: 6071, ok: 1081 | 175.90 | 551.62 | 1279.19 |
-| hot-patron | 855 | 10.8% | 85.1% | backpressure: 728, ok: 92, business-reject: 35 | 191.48 | 428.28 | 701.94 |
-| hot-copy | 908 | 6.4% | 86.0% | backpressure: 781, ok: 58, business-reject: 69 | 182.41 | 465.97 | 702.83 |
-| kiosk-recs | 1748 | 0.0% | 6.5% | backpressure: 113, rate-limited: 1635 | 0.00 | 0.00 | 0.00 |
-| catalog-public | 3494 | 11.8% | 88.2% | backpressure: 3082, ok: 412 | 61.90 | 164.92 | 488.75 |
-| catalog | 1745 | 12.1% | 87.9% | backpressure: 1534, ok: 211 | 115.30 | 277.86 | 645.36 |
-| loans | 1743 | 12.9% | 87.1% | backpressure: 1519, ok: 224 | 141.92 | 264.41 | 401.52 |
-| return | 1231 | 100.0% | 0.0% | ok: 1231 | 169.70 | 364.82 | 478.70 |
+| checkout | 1950 | 100.0% | 0.0% | ok: 1950 | 323.71 | 501.18 | 610.33 |
+| return | 2203 | 100.0% | 0.0% | ok: 2203 | 347.45 | 578.51 | 761.81 |
+| hot-patron | 227 | 71.8% | 0.0% | ok: 163, business-reject: 64 | 434.38 | 689.51 | 863.50 |
+| hot-copy | 243 | 37.0% | 0.0% | ok: 90, business-reject: 153 | 335.05 | 511.18 | 1222.00 |
+| kiosk-recs | 453 | 24.9% | 0.0% | ok: 113, rate-limited: 340 | 139.71 | 240.17 | 323.33 |
+| catalog-public | 905 | 100.0% | 0.0% | ok: 905 | 127.22 | 181.77 | 233.69 |
+| catalog | 446 | 100.0% | 0.0% | ok: 446 | 261.01 | 311.17 | 334.65 |
+| loans | 438 | 100.0% | 0.0% | ok: 438 | 297.06 | 353.93 | 394.13 |
 
 ## Browser
 | Tab | URL | Console errors | Failed requests |
@@ -154,22 +154,23 @@ Limitations: the decoupled arm is built from existing endpoints. The only lookup
 ## Findings
 | ID | Severity | Area | Title | Status |
 |---|---|---|---|---|
-| F-01 | medium | effectiveness | Thesis 'metadata' relevance rule is almost trivially satisfied | needs-decision |
+| F-01 | medium | effectiveness | Thesis 'metadata' relevance rule is almost trivially satisfied | fixed |
 | F-02 | info | effectiveness | Strict precision/recall fall in the thesis Poor/Unacceptable bands on the synthetic set | open |
 | F-03 | info | effectiveness | Cold-start sessions are identical for all rankers (popularity fallback) | fixed |
 | F-04 | low | seed | Chronological 80/20 split initially left no cold-start patrons | fixed |
-| F-05 | medium | serving | Recommendations include titles with no copy on the shelf | needs-decision |
+| F-05 | medium | serving | Recommendations include titles with no copy on the shelf | fixed |
 | F-06 | high | concurrency | Auth middleware answered 401 "login required" when the DB pool queue was full, signing staff out under load | fixed |
 | F-07 | medium | concurrency | Kiosk recommendations and public catalog returned 500 instead of 503 when the pool queue was full | fixed |
-| F-08 | high | capacity | Most requests get 503 "server busy" at 50-100 concurrent users (68-74% at 50, 85-88% at 100) | needs-decision |
-| F-09 | low | capacity | Per-IP rate limits (login 60/min, kiosk lookup 120/min) are shared by everyone behind one address | needs-decision |
-| F-10 | medium | ui | Dashboard and loans page show silent empty/inconsistent state when the API answers 503 | needs-decision |
-| F-11 | high | scale | Desk KPIs and the Loans page silently truncate at 500 loans | needs-decision |
+| F-08 | high | capacity | Most requests get 503 "server busy" at 50-100 concurrent users (68-74% at 50, 85-88% at 100) | fixed |
+| F-09 | low | capacity | Per-IP rate limits (login 60/min, kiosk lookup 120/min) are shared by everyone behind one address | accepted |
+| F-10 | medium | ui | Dashboard and loans page show silent empty/inconsistent state when the API answers 503 | fixed |
+| F-11 | high | scale | Desk KPIs and the Loans page silently truncate at 500 loans | fixed |
 | F-12 | medium | input-validation | Malformed input produced 500s | fixed |
 | F-13 | medium | error-handling | POST /api/circulation reported unexpected server errors as 400 | fixed |
-| F-14 | high | authorization | POST /api/catalog no longer requires the admin role in the working tree | needs-decision |
+| F-14 | high | authorization | POST /api/catalog no longer requires the admin role in the working tree | accepted |
+| F-15 | high | concurrency | Database deadlock between a return and a checkout for the same patron left copies stuck as Borrowed | fixed |
 
-**F-01** node scripts/validation/eval-effectiveness.js: returning patrons P@5 = 0.905 (thesis rule) vs 0.083 (strict held-out rule). A suggestion is 'relevant' if it shares author/genre with ANY history book, so with 6 genres most of the catalog is relevant. The thesis Optimal band (>=0.70) is reached without real predictive power; report both rules.
+**F-01** node scripts/validation/eval-effectiveness.js: returning patrons P@5 = 0.905 (thesis rule) vs 0.083 (strict held-out rule). A suggestion is 'relevant' if it shares author/genre with ANY history book, so with 6 genres most of the catalog is relevant. The thesis Optimal band (>=0.70) is reached without real predictive power; report both rules. DECISION (2026-12-03): report both rules, strict held-out is primary and the metadata rule is labelled comparison-only (report.js; regression in validation-report.test.js). Worth raising with the adviser.
 
 **F-02** Returning patrons strict P@5=0.083, R@5=0.178, MRR@5=0.195 (deployed). ALS-only ml (evaluate.py) is not better than popularity or the heuristic (paired t-test p>0.05). Synthetic data only; real library data is needed for thesis numbers.
 
@@ -177,25 +178,27 @@ Limitations: the decoupled arm is built from existing endpoints. The only lookup
 
 **F-04** Seed generator placed late joiners by time (85% of timeline) but the split is by count; fixed so late joiners start after the 80% loan-count mark. Regression covered by validation-effectiveness test (coldStart >= 5).
 
-**F-05** serving-check: patron P-1033 top recommendation (book 1047) stays recommended after all 3 of its copies are borrowed. Thesis (p.20) says the top 3-5 AVAILABLE titles go on the receipt; buildRecs() in server/ml/features.js does not filter by availability.
+**F-05** serving-check: patron P-1033 top recommendation (book 1047) stays recommended after all 3 of its copies are borrowed. Thesis (p.20) says the top 3-5 AVAILABLE titles go on the receipt; buildRecs() in server/ml/features.js does not filter by availability. DECISION (2026-12-03): recommendations now skip titles with no available copy and are back-filled (server/ml/features.js; server/test/recs-availability.test.js).
 
 **F-06** run-load --vus 50 (before fix): ~1,800 checkouts and ~350 catalog/loan reads returned 401; client api() clears the token and redirects to /login on 401. Cause: server/middleware/auth.js caught every error (including ER_POOL_QUEUE_LIMIT) as a bad login. Fixed: pool-busy -> 503 "server busy", other DB errors -> 500; bad token still 401. Regression: server/test/pool-busy.test.js.
 
 **F-07** run-load --vus 50 (before fix): GET /api/patrons/:code/recommendations -> 500 "request failed"; GET /api/catalog/public -> 500 "could not load catalog" (723 of ~1,050). Fixed with shared isPoolBusy() in server/errors.js -> 503. Regression: server/test/pool-busy.test.js.
 
-**F-08** Final run, mixed workload with hot copies/patrons: at 50 users checkout succeeds 32% / shed 68%, public catalog 28% / 72%; at 100 users checkout 15% / 85%, public catalog 12% / 88%, kiosk lookups 0% ok (per-IP limiter). The DB pool is connectionLimit 10 / queueLimit 20 (server/db.js), so ~30 requests can be in flight. Each circulation also runs buildRecs (3 full-table queries) and /api/catalog/public returns every book-copy row including cover data. Shedding is correct behaviour (no 5xx, invariants clean, no stuck loans, clients retried 2,166 / 5,728 times) but capacity for concurrent users is the decision: raise pool/queue, slim the heavy queries, or accept. Measured on a shared development machine at ~100% CPU, so absolute numbers are indicative.
+**F-08** Final run, mixed workload with hot copies/patrons: at 50 users checkout succeeds 32% / shed 68%, public catalog 28% / 72%; at 100 users checkout 15% / 85%, public catalog 12% / 88%, kiosk lookups 0% ok (per-IP limiter). The DB pool is connectionLimit 10 / queueLimit 20 (server/db.js), so ~30 requests can be in flight. Each circulation also runs buildRecs (3 full-table queries) and /api/catalog/public returns every book-copy row including cover data. Shedding is correct behaviour (no 5xx, invariants clean, no stuck loans, clients retried 2,166 / 5,728 times) but capacity for concurrent users is the decision: raise pool/queue, slim the heavy queries, or accept. Measured on a shared development machine at ~100% CPU, so absolute numbers are indicative. DECISION (2026-12-03): DB pool raised to connectionLimit 25 / queueLimit 100 (server/db.js; pool-size.test.js); load tiers re-measured below. RESULT after the change (mixed workload with hot copies/patrons, shared dev machine): 0% of requests shed at 10, 50 and 100 users, 0 defects, no stuck loans; checkout p95 (successful requests) 265 / 357 / 501 ms. Raising the pool exposed F-15 (deadlock), now fixed.
 
-**F-09** Login storm of 80 requests: ~22 x 429; kiosk lookups at 100 VUs: ~1,300-2,100 x 429 (with Retry-After). Correct behavior, but several kiosks behind one NAT/reverse proxy share one budget.
+**F-09** Login storm of 80 requests: ~22 x 429; kiosk lookups at 100 VUs: ~1,300-2,100 x 429 (with Retry-After). Correct behavior, but several kiosks behind one NAT/reverse proxy share one budget. DECISION (2026-12-03): left as is and documented: each kiosk and desk PC on a library LAN has its own IP and therefore its own budget; only a proxy/NAT in front of the server would share one.
 
-**F-10** While a 50-user load ran, reloading /desk showed "�", "0 checkouts recorded" and "No recent circulation" with no error or retry hint; /loans showed "0 records / All loans 0" while also listing rows. 503 is treated as empty data instead of "server busy, retry". Kiosk handles it better (shows the server message, e.g. "too many lookups").
+**F-10** While a 50-user load ran, reloading /desk showed "�", "0 checkouts recorded" and "No recent circulation" with no error or retry hint; /loans showed "0 records / All loans 0" while also listing rows. 503 is treated as empty data instead of "server busy, retry". Kiosk handles it better (shows the server message, e.g. "too many lookups"). DECISION (2026-12-03): Desk and Loans show a "server busy, retrying" banner, retry with backoff (client/src/lib/busy-retry.js, tested in server/test/busy-retry.test.js), and a Retry button when it finally fails; zeros are never shown as data. Verified in the browser against the test API.
 
-**F-11** With 5,000 seeded loans, /desk shows Circulation volume 500, "500 checkouts recorded", and /loans shows "500 records". Desk.jsx and Loans.jsx call /api/loans without paging; the API default limit is 500 (server/routes/loans.routes.js). Throughput chart, top reader and most-borrowed are computed from the 500 newest loans only, so totals are wrong once a library passes 500 loans. Fix needs a design choice (server-side aggregate endpoint vs. paging).
+**F-11** With 5,000 seeded loans, /desk shows Circulation volume 500, "500 checkouts recorded", and /loans shows "500 records". Desk.jsx and Loans.jsx call /api/loans without paging; the API default limit is 500 (server/routes/loans.routes.js). Throughput chart, top reader and most-borrowed are computed from the 500 newest loans only, so totals are wrong once a library passes 500 loans. Fix needs a design choice (server-side aggregate endpoint vs. paging). DECISION (2026-12-03): new GET /api/stats/overview (aggregates over all loans), GET /api/loans/summary, and paged/searchable GET /api/loans (status=returned, q, limit/offset); Desk uses the overview, Loans pages 100 at a time with server-side search. Regression: server/test/stats.test.js with 600 extra loans. Verified in the browser with 5,000 loans.
 
 **F-12** GET /api/patrons/%E0%A4%A/recommendations and POST /api/auth/login with a non-string password or array username returned 500 (stack logged); circulation with array codes hit a SQL parse error. Fixed: the global handler honours 4xx err.status, login and circulation validate string types. Regression: server/test/bad-input.test.js.
 
 **F-13** Any non-application error (deadlock after retries, lost connection) was answered 400 "request failed", i.e. a client fault. Now 500 for unexpected errors; 400 only for known application errors. Regression: bad-input.test.js.
 
-**F-14** git HEAD has router.post("/", auth, requireRole("admin"), ...) in server/routes/catalog.routes.js; the uncommitted working-tree version drops requireRole, so any signed-in staff account can add books. This predates the validation work (found in review); confirm whether it is intended.
+**F-14** git HEAD has router.post("/", auth, requireRole("admin"), ...) in server/routes/catalog.routes.js; the uncommitted working-tree version drops requireRole, so any signed-in staff account can add books. This predates the validation work (found in review); confirm whether it is intended. DECISION (2026-12-03): intentional: staff may add books. Policy comment in server/middleware/auth.js updated; server/test/catalog-permissions.test.js documents it (staff can add books, still cannot change copy condition).
+
+**F-15** Found after the pool was raised (F-08), when requests truly ran in parallel: at 50 and 100 users two returns per run failed with 500 "request failed" (Deadlock found when trying to get lock), leaving the copy Borrowed and later checkouts rejected with "copy already borrowed". Cause: checkout locks copy then patron, but the return path locked the patron's loan range without the patron row lock, so the two took index-range locks in opposite order. Fixed: return now takes the patron row lock in the same order, and deadlock retries raised from 3 to 5 with jitter (server/services/circulation.service.js). Regression: server/test/circulation-concurrency.test.js (reproduced red in 1 of 3 runs before the fix, 5 of 5 green after).
 
 ## Calls I made
 - Thesis ranges leave gaps (e.g. 0.695, 39.95, 4.205); a score takes the band whose lower bound it reaches, and Likert means are rounded to 2 dp first.

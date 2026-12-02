@@ -16,7 +16,8 @@ function effectivenessSection(e) {
   const out = [`Chronological 80/20 split: ${e.meta.trainLoans} train / ${e.meta.testLoans} test loans; sessions: all ${e.meta.sessions.all}, returning ${e.meta.sessions.returning}, cold-start ${e.meta.sessions.coldStart}.\n`];
   for (const [cohort, rules] of Object.entries(e.results)) {
     for (const [rule, rankers] of Object.entries(rules)) {
-      out.push(`### ${cohort} / ${rule} relevance\n`);
+      const label = rule === 'strict' ? 'strict held-out relevance (primary)' : 'thesis metadata-affinity relevance (comparison only: any book sharing an author or genre with the history counts, so scores are inflated)';
+      out.push(`### ${cohort} / ${label}\n`);
       out.push(`| Ranker | ${['P', 'R', 'MRR'].flatMap((m) => KS.map((k) => `${m}@${k}`)).join(' | ')} |`);
       out.push(`|---|${'---|'.repeat(9)}`);
       for (const [name, a] of Object.entries(rankers)) {

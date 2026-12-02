@@ -80,6 +80,7 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > -
     fs.writeFileSync(path.join(RESULTS_DIR, `load-${vus}.json`), JSON.stringify(out, null, 2));
     console.log(JSON.stringify({ vus, checks: out.checks, defects, race: [out.sameCopyRace.successes, out.limitRace.successes], logs: out.logs, loginStorm: out.loginStorm.byStatus, swap: out.modelSwap.byClass,
       mixed: Object.fromEntries(Object.entries(out.mixed.perEndpoint).map(([k, v]) => [k, `${JSON.stringify(v.byClass)} p95=${v.p95.toFixed(0)}ms`])), defectSamples: out.mixed.defectSamples.slice(0, 3) }, null, 2));
+    if (defects > 0 && api.log) console.log('--- test API log (tail) ---\n' + api.log().split('\n').filter((l) => /unexpected|error|Error|deadlock|Deadlock/.test(l)).slice(-15).join('\n'));
     if (Object.values(out.checks).some((c) => !c)) process.exitCode = 1;
   } finally {
     await api.stop();

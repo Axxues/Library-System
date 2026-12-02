@@ -57,3 +57,14 @@ test('nested PowerShell wrappers inside an array are flattened into individual f
   for (const id of ['F-1', 'F-2', 'F-3']) assert.ok(md.includes(id), id);
   assert.ok(!md.includes('undefined'));
 });
+
+test('effectiveness reports strict held-out relevance as primary and flags the metadata rule as inflated', () => {
+  const md = renderReport({
+    effectiveness: {
+      meta: { trainLoans: 10, testLoans: 5, sessions: { all: 2, returning: 1, coldStart: 1 } },
+      results: { all: { strict: { deployed: agg(0.2) }, thesis: { deployed: agg(0.9) } } },
+    },
+  });
+  assert.ok(md.includes('strict held-out relevance (primary)'));
+  assert.ok(md.includes('thesis metadata-affinity relevance (comparison only'));
+});
