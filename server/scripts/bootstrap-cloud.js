@@ -16,7 +16,10 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const mysql = require('mysql2/promise');
-const { sslConfig, poolSize } = require('../db');
+// Deliberately not require('../db'): that module loads server/.env at require
+// time, and a local development file must not decide which account a migration
+// connects as. Here the process environment is the only source of truth.
+const { sslConfig, poolSize } = require('../db-config');
 
 const DB_DIR = path.join(__dirname, '..', 'db');
 const SCHEMA = path.join(DB_DIR, 'schema.sql');

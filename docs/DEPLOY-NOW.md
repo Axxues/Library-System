@@ -92,6 +92,11 @@ window; closing it forgets them.
 `.env` runs as a limited account that may only SELECT/INSERT/UPDATE. On TiDB your `<prefix>.root` user
 already has full rights, so the script falls back to `DB_USER` on its own.
 
+**The script reads only your shell environment — it does not load `server/.env`.** That is deliberate:
+your local `.env` holds `DB_ADMIN_USER=root` for the library PC, and letting it through made the
+migration connect as bare `root`, which TiDB rejects with *"Missing user name prefix"*. So set all six
+variables above in the same window before running it.
+
 `--seed` loads the 5 demo books and the two demo accounts, so you have something to click. Drop it if
 you would rather start empty.
 

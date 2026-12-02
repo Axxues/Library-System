@@ -1,42 +1,11 @@
 const path = require('node:path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 const mysql = require('mysql2/promise');
+// The pure helpers live in db-config.js so tools that must NOT see this local
+// .env can import them without triggering dotenv above.
+const { sslConfig, poolSize } = require('./db-config');
 
 let pool;
-
-// Managed MySQL (TiDB Cloud, Aiven, PlanetScale, RDS) refuses plaintext
-// connections, so TLS is opt-in through the environment. DB_SSL accepts:
-//   off      - never use TLS (local XAMPP/MariaDB, the default)
-//   required - TLS, certificate not verified (traffic is still encrypted)
-//   verify   - TLS with the server certificate verified against DB_SSL_CA,
-//              or the system trust store when no CA is supplied
-function sslConfig(env = process.env) {
-  const mode = String(env.DB_SSL || 'off').trim().toLowerCase();
-  if (mode === 'off' || mode === '' || mode === 'false' || mode === '0') return undefined;
-
-  const ca = env.DB_SSL_CA
-    ? String(env.DB_SSL_CA).replace(/\\n/g, '\n')
-    : undefined;
-
-  if (mode === 'required' || mode === 'true' || mode === '1') {
-    // Encrypt, but do not fail on an unknown CA. Managed providers rotate
-    // roots and a hard failure here takes the whole site down.
-    return { minVersion: 'TLSv1.2', rejectUnauthorized: false, ...(ca ? { ca } : {}) };
-  }
-  if (mode === 'verify') {
-    return { minVersion: 'TLSv1.2', rejectUnauthorized: true, ...(ca ? { ca } : {}) };
-  }
-  throw new Error(`DB_SSL must be off, required or verify (got "${mode}")`);
-}
-
-// A LAN MariaDB handles 25 comfortably, so that stays the default. Managed
-// free tiers cap concurrent connections far lower, so the cloud deployment
-// sets DB_POOL_SIZE explicitly instead of this default being lowered.
-function poolSize(env = process.env) {
-  const n = Number(env.DB_POOL_SIZE);
-  if (!Number.isFinite(n) || n <= 0) return 25;
-  return Math.min(Math.max(Math.trunc(n), 1), 50);
-}
 
 function getPool() {
   if (pool) return pool;
