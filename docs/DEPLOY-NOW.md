@@ -384,6 +384,7 @@ or you will be reconciling duplicates by hand.
 | Site loads, all API calls fail | `CORS_ORIGIN` set to the wrong origin | fix the URL, or blank it to test |
 | Render says Live but nothing works | health check does not test the DB | `curl /api/health/deep` |
 | Build fails: `sh: 1: vite: not found` | `NODE_ENV=production` makes npm skip devDependencies | the blueprint's `--include=dev` handles it; if you edited the build command, put it back |
+| Build fails: `require is not defined` in `tailwind.config.js` | file mixed `export default` with CommonJS `require()` inside a `"type": "module"` package | fixed in `7988a8c` — keep client config files ESM-only |
 | Bootstrap connects as `root` instead of `<prefix>.root` | an older script loaded `server/.env` | `git pull` — the migration script no longer reads `.env` |
 | Everyone locked out after a few failed logins | `TRUST_PROXY` not set | it is set in `render.yaml`; confirm it in Environment |
 | First visit takes ~50 s | instance asleep | UptimeRobot not running yet |
