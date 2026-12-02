@@ -79,12 +79,12 @@ export function Navbar({
     <nav className="fixed top-0 z-30 w-full border-b border-line bg-surface/95 backdrop-blur-md">
       <div className="flex h-14 items-center justify-between gap-4 px-4 sm:px-6">
         {/* Mobile drawer button (staff only) + wordmark */}
-        <div className="flex min-w-0 shrink-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           {!kioskMode && (
             <button
               type="button"
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink lg:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink lg:hidden"
               aria-label="Toggle navigation drawer"
             >
               {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -93,11 +93,11 @@ export function Navbar({
 
           <Link
             to={kioskMode ? '/lookup' : '/desk'}
-            className="flex select-none items-center gap-2.5 rounded-lg py-1 pr-1"
+            className="flex min-w-0 select-none items-center gap-2.5 rounded-lg py-1 pr-1"
           >
             <BrandLogo className="h-8 w-8 shrink-0" />
-            <div className="leading-tight">
-              <span className="block font-display text-[15px] font-semibold tracking-tight text-ink">
+            <div className="min-w-0 leading-tight">
+              <span className="block truncate font-display text-[15px] font-semibold tracking-tight text-ink">
                 Sto. Tomas Library
               </span>
               <span className="hidden text-[11px] font-medium text-ink-muted sm:block">

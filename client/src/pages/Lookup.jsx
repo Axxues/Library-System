@@ -189,10 +189,12 @@ const AVAILABILITY_OPTIONS = [
 export default function Lookup() {
   const nav = useNavigate();
   const [activeTab, setActiveTab] = useState('catalog'); // 'catalog' | 'patron'
+  const [isAuthed, setIsAuthed] = useState(() => Boolean(localStorage.getItem('token')));
 
   // Public catalog explorer state
   const [catalogRows, setCatalogRows] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [catalogAuthRequired, setCatalogAuthRequired] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('');
   const [availFilter, setAvailFilter] = useState('all'); // all | available | borrowed
@@ -204,12 +206,30 @@ export default function Lookup() {
   const [patronBusy, setPatronBusy] = useState(false);
 
   useEffect(() => {
+    const syncAuth = () => setIsAuthed(Boolean(localStorage.getItem('token')));
+    window.addEventListener('storage', syncAuth);
+    window.addEventListener('stlu-auth-changed', syncAuth);
+    return () => {
+      window.removeEventListener('storage', syncAuth);
+      window.removeEventListener('stlu-auth-changed', syncAuth);
+    };
+  }, []);
+
+  useEffect(() => {
     let live = true;
-    api('/api/catalog')
+    api('/api/catalog', { redirectOn401: false })
       .then((data) => {
-        if (live && Array.isArray(data)) setCatalogRows(data);
+        if (!live) return;
+        setCatalogAuthRequired(false);
+        if (Array.isArray(data)) setCatalogRows(data);
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (!live) return;
+        if (err?.message === 'unauthorized') {
+          setCatalogAuthRequired(true);
+          setCatalogRows([]);
+        }
+      })
       .finally(() => {
         if (live) setLoadingCatalog(false);
       });
@@ -272,14 +292,18 @@ export default function Lookup() {
     if (!code) return;
     setPatronBusy(true);
     try {
-      const data = await api(`/api/patrons/${code}/recommendations`);
+      const data = await api(`/api/patrons/${encodeURIComponent(code)}/recommendations`, {
+        redirectOn401: false,
+      });
       setPatronData(data);
     } catch (e) {
       setPatronData({
         error:
           e.message === 'unreachable'
             ? 'Cannot reach the library server at localhost:4000.'
-            : e.message,
+            : e.message === 'unauthorized'
+              ? 'Borrower pass lookup requires an authorized terminal session.'
+              : e.message,
       });
     }
     setPatronBusy(false);
@@ -363,6 +387,32 @@ export default function Lookup() {
       </header>
 
       {activeTab === 'catalog' ? (
+        catalogAuthRequired && !loadingCatalog ? (
+          <Panel className="py-8">
+            <div className="mx-auto flex max-w-lg flex-col items-center text-center">
+              <div className="flex size-12 items-center justify-center rounded-xl border border-accent/20 bg-accent-soft text-accent-ink">
+                <Library className="size-5 stroke-[1.75]" aria-hidden="true" />
+              </div>
+              <h2 className="mt-4 font-display text-lg font-semibold tracking-tight text-ink">
+                Catalog browsing requires staff sign-in on this terminal
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                Full shelf inventory is protected until a librarian signs in. Visitors can still
+                open <strong className="font-semibold text-ink">My Borrower Pass</strong> to check
+                active loans and personalized reading suggestions.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <Button type="button" onClick={() => setActiveTab('patron')}>
+                  <User className="size-4" aria-hidden="true" />
+                  Open My Borrower Pass
+                </Button>
+                <Button type="button" variant="outline" onClick={() => nav('/login')}>
+                  Staff Sign In
+                </Button>
+              </div>
+            </div>
+          </Panel>
+        ) : (
         <div className="space-y-5">
           {/* Prominent search & filter toolbar */}
           <Panel padding="sm" className="space-y-4">
@@ -545,13 +595,19 @@ export default function Lookup() {
                       <span className="text-xs font-medium tabular-nums text-ink-muted">
                         {total} {total === 1 ? 'copy' : 'copies'}
                       </span>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => nav(`/catalog/book/${book.id}`)}
-                      >
-                        Inspect copies
-                      </Button>
+                      {isAuthed ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => nav(`/catalog/book/${book.id}`)}
+                        >
+                          Inspect copies
+                        </Button>
+                      ) : (
+                        <span className="text-xs font-medium text-ink-muted">
+                          {available > 0 ? 'Ask desk to borrow' : 'All copies out'}
+                        </span>
+                      )}
                     </div>
                   </article>
                 );
@@ -566,7 +622,7 @@ export default function Lookup() {
                     <TableHead>Genre</TableHead>
                     <TableHead>Shelf location</TableHead>
                     <TableHead>Availability</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead className="text-right">{isAuthed ? 'Action' : 'Copies'}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -611,13 +667,19 @@ export default function Lookup() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => nav(`/catalog/book/${book.id}`)}
-                          >
-                            Copies (<span className="tabular-nums">{total}</span>)
-                          </Button>
+                          {isAuthed ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => nav(`/catalog/book/${book.id}`)}
+                            >
+                              Copies (<span className="tabular-nums">{total}</span>)
+                            </Button>
+                          ) : (
+                            <span className="text-xs font-medium tabular-nums text-ink-muted">
+                              {total} {total === 1 ? 'copy' : 'copies'}
+                            </span>
+                          )}
                         </TableCell>
                       </TableRow>
                     );
@@ -627,6 +689,7 @@ export default function Lookup() {
             </div>
           )}
         </div>
+        )
       ) : (
         <div className="space-y-5">
           {/* Patron code lookup form */}

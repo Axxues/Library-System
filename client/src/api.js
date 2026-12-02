@@ -3,19 +3,22 @@ export const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000'
 // Shared fetch: token attach, 401 -> back to login, network failure -> Error('unreachable').
 // ponytail: one helper instead of try/catch copied across pages.
 export async function api(path, opts = {}) {
+  const { redirectOn401 = true, ...fetchOpts } = opts;
   const token = localStorage.getItem('token');
   let res;
   try {
     res = await fetch(API_BASE + path, {
-      ...opts,
-      headers: { ...(opts.headers || {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      ...fetchOpts,
+      headers: { ...(fetchOpts.headers || {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     });
   } catch {
     throw new Error('unreachable');
   }
   if (res.status === 401) {
     localStorage.removeItem('token');
-    location.href = '/login';
+    localStorage.removeItem('staff');
+    window.dispatchEvent(new Event('stlu-auth-changed'));
+    if (redirectOn401) location.href = '/login';
     throw new Error('unauthorized');
   }
   const data = await res.json();

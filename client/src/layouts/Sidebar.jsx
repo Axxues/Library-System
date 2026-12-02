@@ -97,10 +97,11 @@ export function Sidebar({ open, setOpen, collapsed, onToggle }) {
       )}
 
       <aside
+        aria-hidden={!open && !isDesktop ? 'true' : undefined}
         className={cn(
           'relative z-20 flex h-[calc(100vh-3.5rem)] shrink-0 flex-col border-r border-line bg-surface transition-[width,transform] duration-200 ease-out',
           'max-lg:fixed max-lg:bottom-0 max-lg:left-0 max-lg:top-14',
-          open ? 'max-lg:translate-x-0' : 'max-lg:-translate-x-full',
+          open ? 'max-lg:translate-x-0' : 'max-lg:-translate-x-full max-lg:invisible',
           isCollapsed ? 'w-64 lg:w-16' : 'w-64'
         )}
       >

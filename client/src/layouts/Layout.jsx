@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Navbar } from './Navbar.jsx';
 import { Sidebar } from './Sidebar.jsx';
@@ -6,8 +6,18 @@ import { Sidebar } from './Sidebar.jsx';
 export function Layout({ theme, setTheme, onLogout }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const isAuthed = Boolean(localStorage.getItem('token'));
+  const [isAuthed, setIsAuthed] = useState(() => Boolean(localStorage.getItem('token')));
   const kioskMode = !isAuthed;
+
+  useEffect(() => {
+    const syncAuth = () => setIsAuthed(Boolean(localStorage.getItem('token')));
+    window.addEventListener('storage', syncAuth);
+    window.addEventListener('stlu-auth-changed', syncAuth);
+    return () => {
+      window.removeEventListener('storage', syncAuth);
+      window.removeEventListener('stlu-auth-changed', syncAuth);
+    };
+  }, []);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink selection:bg-accent-soft selection:text-ink">

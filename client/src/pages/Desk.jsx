@@ -320,8 +320,9 @@ export default function Desk() {
     }
   };
 
-  const max = Math.max(1, ...trend.map((t) => t.n));
-  const peakMonth = trend.find((t) => t.n === max)?.label || '—';
+  const rawMax = Math.max(0, ...trend.map((t) => t.n));
+  const max = Math.max(1, rawMax);
+  const peakMonth = rawMax > 0 ? trend.find((t) => t.n === rawMax)?.label || '—' : '—';
   const totalTrendCheckouts = trend.reduce((sum, t) => sum + t.n, 0);
 
   return (
@@ -397,7 +398,11 @@ export default function Desk() {
               value={totalTrendCheckouts}
               icon={Activity}
               iconColor="blue"
-              subtitle={`Peak activity: ${peakMonth} (${max} loans)`}
+              subtitle={
+                rawMax > 0
+                  ? `Peak activity: ${peakMonth} (${rawMax} ${rawMax === 1 ? 'loan' : 'loans'})`
+                  : 'No checkouts recorded yet'
+              }
               trend={{ positive: true, text: '8-month velocity' }}
               onClick={() => openDrawer('volume')}
             />
@@ -414,7 +419,7 @@ export default function Desk() {
 
             <div className="mt-6 flex items-end gap-2 border-t border-line pt-5 sm:gap-4">
               {trend.map((t) => {
-                const isPeak = t.n === max && max > 0;
+                const isPeak = rawMax > 0 && t.n === rawMax;
                 const barHeight = t.n === 0 ? 3 : Math.max(14, Math.round((t.n / max) * 132));
                 return (
                   <div
@@ -819,7 +824,7 @@ export default function Desk() {
                         <p className="text-xs text-ink-muted">8-mo total</p>
                       </div>
                       <div className="rounded-lg border border-line bg-canvas p-3">
-                        <p className="font-display text-xl font-semibold tabular-nums">{max}</p>
+                        <p className="font-display text-xl font-semibold tabular-nums">{rawMax}</p>
                         <p className="text-xs text-ink-muted">Peak ({peakMonth})</p>
                       </div>
                       <div className="rounded-lg border border-line bg-canvas p-3">

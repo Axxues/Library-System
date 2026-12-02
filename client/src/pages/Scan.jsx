@@ -598,7 +598,7 @@ export default function Scan() {
                                 className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-accent-soft/60 outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
                               >
                                 <div className="flex min-w-0 items-center gap-2.5">
-                                  <SpineCover title={item.title} genre={item.genre} src={item.coverUrl} size="sm" className="h-8 w-6 text-[9px]" />
+                                  <SpineCover title={item.title} genre={item.genre} src={item.cover} size="sm" className="h-8 w-6 text-[9px]" />
                                   <div className="min-w-0">
                                     <p className="truncate font-semibold text-ink">{item.title}</p>
                                     <p className="font-mono text-[11px] text-ink-muted">{item.copyCode}</p>
@@ -622,7 +622,7 @@ export default function Scan() {
                     (book ? (
                       <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-subtle/50 p-3">
                         <div className="flex min-w-0 items-center gap-3">
-                          <SpineCover title={book.title} genre={book.genre} src={book.coverUrl} size="sm" />
+                          <SpineCover title={book.title} genre={book.genre} src={book.cover} size="sm" />
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-ink">{book.title}</p>
                             <p className="truncate text-xs text-ink-muted">
@@ -661,7 +661,7 @@ export default function Scan() {
                           const b = bookFor(code);
                           return (
                             <li key={code} className="flex items-center gap-3 py-2.5 first:pt-1 last:pb-1">
-                              <SpineCover title={b?.title} genre={b?.genre} src={b?.coverUrl} size="sm" />
+                              <SpineCover title={b?.title} genre={b?.genre} src={b?.cover} size="sm" />
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-sm font-medium text-ink">{b?.title || code}</p>
                                 <p className="font-mono text-xs text-ink-muted">{code}</p>
@@ -771,7 +771,7 @@ export default function Scan() {
                         const b = bookFor(code);
                         return (
                           <div key={code} className="flex items-center gap-3 py-2.5 first:pt-1 last:pb-1">
-                            <SpineCover title={b?.title} genre={b?.genre} src={b?.coverUrl} size="sm" />
+                            <SpineCover title={b?.title} genre={b?.genre} src={b?.cover} size="sm" />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-semibold text-ink">{b?.title || '—'}</p>
                               <p className="truncate text-xs text-ink-muted">
@@ -872,7 +872,7 @@ export default function Scan() {
                   return (
                     <div key={it.copyCode} className="flex items-center justify-between gap-3 py-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <SpineCover title={b?.title} genre={b?.genre} src={b?.coverUrl} size="sm" />
+                        <SpineCover title={b?.title} genre={b?.genre} src={b?.cover} size="sm" />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-ink">{b?.title || it.copyCode}</p>
                           <p className="font-mono text-xs tabular-nums text-ink-muted">
@@ -904,7 +904,7 @@ export default function Scan() {
                         key={r.id}
                         className="flex items-center gap-2.5 rounded-lg border border-line bg-surface-subtle/50 p-2.5 text-xs"
                       >
-                        <SpineCover title={r.title} genre={r.genre} src={r.coverUrl} size="sm" />
+                        <SpineCover title={r.title} genre={r.genre} src={r.cover || dir.catalog.find((c) => c.id === r.id)?.cover} size="sm" />
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-ink">{r.title}</p>
                           {(r.author || r.genre) && (
@@ -947,14 +947,24 @@ export default function Scan() {
             <div
               className={cn(
                 'space-y-3 rounded-lg border p-4',
-                patron ? 'border-success/25 bg-success/[0.08]' : 'border-line bg-surface-subtle/50'
+                patron
+                  ? patron.active === 0
+                    ? 'border-warning/25 bg-warning/[0.08]'
+                    : 'border-success/25 bg-success/[0.08]'
+                  : 'border-line bg-surface-subtle/50'
               )}
             >
               <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
                 <span>Patron pass</span>
-                <Badge variant={patron ? 'success' : 'neutral'} statusDot>
-                  {patron ? 'Verified' : 'Standby'}
-                </Badge>
+                {patron ? (
+                  <Badge variant={patron.active === 0 ? 'warning' : 'success'} statusDot>
+                    {patron.active === 0 ? 'Inactive' : 'Verified'}
+                  </Badge>
+                ) : (
+                  <Badge variant="neutral" statusDot>
+                    Standby
+                  </Badge>
+                )}
               </div>
 
               {patron ? (
@@ -1023,7 +1033,7 @@ export default function Scan() {
 
               {book ? (
                 <div className="flex items-center gap-3">
-                  <SpineCover title={book.title} genre={book.genre} src={book.coverUrl} size="sm" />
+                  <SpineCover title={book.title} genre={book.genre} src={book.cover} size="sm" />
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-ink">{book.title}</p>
                     <p className="truncate font-mono text-[11px] text-ink-muted">
@@ -1060,7 +1070,7 @@ export default function Scan() {
               <ul className="divide-y divide-line">
                 {dir.recent.map((l) => (
                   <li key={l.id} className="flex items-center gap-3 py-3 first:pt-1 last:pb-1">
-                    <SpineCover title={l.title} genre={l.genre} src={l.coverUrl} size="sm" />
+                    <SpineCover title={l.title} genre={l.genre} src={l.cover || bookFor(l.copyCode)?.cover} size="sm" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-semibold text-ink">{l.title || l.copyCode}</p>
                       <p className="truncate font-mono text-[11px] text-ink-muted">

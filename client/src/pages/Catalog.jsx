@@ -248,7 +248,7 @@ export default function Catalog() {
 
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="flex items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1"
+              className="flex h-9 items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1"
               role="group"
               aria-label="Filter by availability"
             >
@@ -261,7 +261,7 @@ export default function Catalog() {
                     onClick={() => setStatusFilter(tab.key)}
                     aria-pressed={active}
                     className={cn(
-                      'rounded-md px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25',
+                      'inline-flex h-full items-center rounded-md px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25',
                       active
                         ? 'bg-surface text-accent-ink shadow-xs'
                         : 'text-ink-muted hover:text-ink'
@@ -278,7 +278,7 @@ export default function Catalog() {
                 value={genreFilter}
                 onChange={(e) => setGenreFilter(e.target.value)}
                 aria-label="Filter by genre"
-                className="h-9 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink shadow-xs outline-none transition-colors focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-accent/25"
+                className="h-9 max-w-full rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink shadow-xs outline-none transition-colors focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-accent/25"
               >
                 <option value="">All genres</option>
                 {genres.map((g) => (
@@ -290,7 +290,7 @@ export default function Catalog() {
             )}
 
             <div
-              className="flex items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1"
+              className="flex h-9 items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1"
               role="group"
               aria-label="Catalog view mode"
             >
@@ -301,7 +301,7 @@ export default function Catalog() {
                 aria-label="Card grid view"
                 aria-pressed={viewMode === 'grid'}
                 className={cn(
-                  'flex size-7 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25',
+                  'flex h-full w-7 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25',
                   viewMode === 'grid'
                     ? 'bg-surface text-accent-ink shadow-xs'
                     : 'text-ink-muted hover:text-ink'
@@ -316,7 +316,7 @@ export default function Catalog() {
                 aria-label="Table view"
                 aria-pressed={viewMode === 'table'}
                 className={cn(
-                  'flex size-7 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25',
+                  'flex h-full w-7 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25',
                   viewMode === 'table'
                     ? 'bg-surface text-accent-ink shadow-xs'
                     : 'text-ink-muted hover:text-ink'
