@@ -61,6 +61,7 @@
     --border: var(--line);
     --input: var(--line);
     --ring: var(--accent);
+    --shadow: 222 47% 11%; /* elevation shadow tint (matches ink) */
 
     /* Architectural radius scale */
     --radius: 0.625rem;
@@ -72,17 +73,18 @@
   }
 
   .dark {
-    /* Core civic tokens (dark) */
-    --canvas: 222 49% 8%;            /* midnight slate #0B1120 */
-    --surface: 221 39% 11%;          /* elevated slate #111827 */
-    --surface-subtle: 219 38% 15%;   /* recessed slate #182235 */
-    --line: 217 35% 21%;             /* slate hairline #223047 */
-    --ink: 210 40% 96%;              /* crisp light ink #F1F5F9 */
-    --ink-muted: 215 20% 65%;        /* muted slate ink #94A3B8 */
-    --accent: 221 83% 53%;           /* civic cobalt #2563EB */
-    --accent-ink: 213 94% 68%;       /* high-contrast cobalt ink #60A5FA */
-    --accent-soft: 224 57% 21%;      /* cobalt wash #172554 */
-    --accent-foreground: 0 0% 100%;  /* #FFFFFF */
+    /* Core civic tokens (dark) — Facebook-style neutral charcoal + action blue */
+    --canvas: 210 4% 10%; /* page canvas #18191A */
+    --surface: 210 3% 15%; /* cards, sidebar, navbar #242526 */
+    --surface-subtle: 210 2% 23%; /* hover, recessed tray #3A3B3C */
+    --line: 210 3% 25%; /* divider hairline #3E4042 */
+    --ink: 223 15% 91%; /* primary text #E4E6EB */
+    --ink-muted: 218 5% 71%; /* secondary text #B0B3B8 */
+    --accent: 217 100% 52%; /* action blue #0866FF */
+    --accent-ink: 213 100% 68%; /* link blue lifted for dark #5AA6FF */
+    --accent-soft: 213 36% 23%; /* selected pill #263951 */
+    --accent-foreground: 0 0% 100%; /* #FFFFFF */
+    --shadow: 0 0% 0%; /* black elevation shadows on dark */
 
     /* Semantic status tokens (dark) */
     --success: 160 84% 31%;
@@ -264,7 +266,7 @@
   }
 
   .card-hover:hover {
-    box-shadow: 0 4px 12px -4px hsl(var(--ink) / 0.16);
+    box-shadow: 0 4px 12px -4px hsl(var(--shadow) / 0.16);
     border-color: hsl(var(--accent) / 0.45);
   }
 
@@ -313,7 +315,7 @@
     white-space: nowrap;
     z-index: 20;
     pointer-events: none;
-    box-shadow: 0 6px 16px -6px hsl(var(--ink) / 0.25);
+    box-shadow: 0 6px 16px -6px hsl(var(--shadow) / 0.25);
   }
 
   /* Backdrop overlay for modals/dialogs */

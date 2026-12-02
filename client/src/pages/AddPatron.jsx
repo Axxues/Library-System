@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { api, API_BASE } from '../api.js';
 import policy from '../../../shared/policy.json';
-import { isAdmin } from '../lib/session.js';
 import { BrandLogo } from '../components/brand-logo.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
@@ -64,8 +63,6 @@ export default function AddPatron() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
-
-  if (!isAdmin()) return <Navigate to="/patrons" replace />;
 
   const set = (k) => (e) => setF((prev) => ({ ...prev, [k]: e.target.value }));
 

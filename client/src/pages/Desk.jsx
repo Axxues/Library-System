@@ -328,7 +328,6 @@ export default function Desk() {
   return (
     <div className="space-y-6 text-ink">
       <PageHeader
-        context="Sto. Tomas Public Library · Daily brief"
         title="Circulation desk"
         description="Live overview of the collection, active loans, overdue items, and eight months of desk activity."
         actions={
@@ -339,7 +338,7 @@ export default function Desk() {
             </Button>
             <Button size="sm" onClick={() => nav('/scan')}>
               <QrCode className="size-4" aria-hidden="true" />
-              Dual-QR Station
+              QR Station
             </Button>
           </>
         }
@@ -545,7 +544,7 @@ export default function Desk() {
                   icon={ClipboardList}
                   title="No recent circulation"
                   description="Transactions will appear here when books are borrowed or returned."
-                  actionText="Open Dual-QR Station"
+                  actionText="Open QR Station"
                   onAction={() => nav('/scan')}
                 />
               )}

@@ -16,4 +16,19 @@ app.use('/api/circulation', require('./routes/circulation.routes'));
 app.use('/api/settings', require('./routes/settings.routes'));
 app.use('/api/profile', require('./routes/profile.routes'));
 
+app.use((req, res) => res.status(404).json({ error: 'not found' }));
+
+// Last line of defence: never let Express's HTML error page (and its stack
+// trace) reach a client, even when a handler throws before its own catch.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err && err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid JSON body' });
+  if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'request body too large' });
+  if (err && (err.code === 'ER_POOL_QUEUE_LIMIT' || /queue limit/i.test(String(err.message || '')))) {
+    return res.status(503).json({ error: 'server busy, try again' });
+  }
+  console.error('unhandled request error:', err);
+  res.status(500).json({ error: 'request failed' });
+});
+
 module.exports = app;

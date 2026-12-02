@@ -80,7 +80,9 @@ function recommendWithModel({ patronId, scannedBookId, catalog, historyIds, mode
   if (!model) return fallback();
   const ui = findUserIndex(model.userIds || [], patronId);
   const userVector = ui >= 0 ? model.userVectors?.[ui] : null;
-  if (!Array.isArray(userVector)) return fallback();
+  // An all-zero vector is a cold-start user: ALS learned nothing for them, so
+// fall back to co-borrow/metadata instead of scoring every item at dot 0.
+if (!Array.isArray(userVector) || !userVector.some((x) => x !== 0)) return fallback();
 
   // Artifact ids come from JSON (strings) while catalog ids come from MySQL
   // (numbers). Normalise every lookup to a string so a numeric catalog id and

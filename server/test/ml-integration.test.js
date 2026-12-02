@@ -15,10 +15,10 @@ async function login() {
   const r = await fetch(BASE + '/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'staff1', password: 'staff123' }),
+    body: JSON.stringify({ username: 'admin', password: 'admin123' }),
   });
   const body = await r.json();
-  assert.ok(body.token, 'staff1 login returned a token');
+  assert.ok(body.token, 'admin login returned a token');
   return body.token;
 }
 

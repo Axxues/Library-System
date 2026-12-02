@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  Bell,
+  BookOpen,
   Command,
   LogIn,
   LogOut,
@@ -17,6 +19,8 @@ import { BrandLogo } from '../components/brand-logo.jsx';
 import { Dialog } from '../components/ui/dialog.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
+import { NoticesDialog } from '../components/notices-dialog.jsx';
+import { NOTICES, markAllNoticesRead, readNoticeIds } from '../data/notices.js';
 
 export function Navbar({
   sidebarOpen,
@@ -30,8 +34,20 @@ export function Navbar({
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [logoutConfirm, setLogoutConfirm] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const [readIds, setReadIds] = useState(() => new Set(readNoticeIds()));
   const profileRef = useRef(null);
   const nav = useNavigate();
+
+  const unreadNotices = NOTICES.filter((notice) => !readIds.has(notice.id));
+
+  const openNotices = () => setNoticesOpen(true);
+
+  const closeNotices = () => {
+    setNoticesOpen(false);
+    markAllNoticesRead();
+    setReadIds(new Set(NOTICES.map((notice) => notice.id)));
+  };
 
   const me = (() => {
     try {
@@ -100,11 +116,26 @@ export function Navbar({
               <span className="block truncate font-display text-[15px] font-semibold tracking-tight text-ink">
                 Sto. Tomas Library
               </span>
-              <span className="hidden text-[11px] font-medium text-ink-muted sm:block">
-                {kioskMode ? 'Public catalog kiosk' : 'Dual-QR circulation'}
-              </span>
+              {kioskMode && (
+                <span className="hidden text-[11px] font-medium text-ink-muted sm:block">
+                  Public catalog kiosk
+                </span>
+              )}
             </div>
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink transition-colors hover:bg-surface-subtle"
+            aria-label="Toggle color theme"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4 text-warning-ink" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
         </div>
 
         {/* Staff quick-jump trigger */}
@@ -124,20 +155,38 @@ export function Navbar({
           </button>
         )}
 
-        {/* Theme toggle + staff menu or kiosk sign-in */}
+        {/* User manual, notices, and the staff menu or kiosk sign-in */}
         <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink transition-colors hover:bg-surface-subtle"
-            aria-label="Toggle color theme"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-          </button>
+          {!kioskMode && (
+            <Link
+              to="/manual"
+              aria-label="User manual"
+              className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-subtle sm:px-3"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+              <span className="hidden sm:inline">User Manual</span>
+            </Link>
+          )}
+
+          {!kioskMode && (
+            <button
+              type="button"
+              onClick={openNotices}
+              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink transition-colors hover:bg-surface-subtle"
+              aria-label={
+                unreadNotices.length
+                  ? `Notices, ${unreadNotices.length} unread`
+                  : 'Notices'
+              }
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              {unreadNotices.length > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-none text-accent-foreground">
+                  {unreadNotices.length}
+                </span>
+              )}
+            </button>
+          )}
 
           {kioskMode ? (
             <Button
@@ -292,6 +341,9 @@ export function Navbar({
             </div>
           </div>
         </Dialog>
+      )}
+      {!kioskMode && (
+        <NoticesDialog open={noticesOpen} onClose={closeNotices} unreadIds={readIds} />
       )}
     </nav>
   );

@@ -12,6 +12,8 @@ const dotenv = require('dotenv');
 
 const ROOT = path.resolve(__dirname, '..');
 dotenv.config({ path: path.join(ROOT, '.env') });
+// Integration tests accumulate loans; never let that start the Python trainer.
+process.env.ML_AUTO_TRAIN = '0';
 
 const DB_NAME = process.env.DB_NAME || 'LibraryDB';
 const BASE = process.env.TEST_BASE || 'http://localhost:4000';

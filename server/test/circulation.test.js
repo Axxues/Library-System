@@ -9,7 +9,7 @@ test.after(async () => {
 
 const BASE = process.env.TEST_BASE || 'http://localhost:4000';
 async function login() {
-  const r = await (await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'staff1', password: 'staff123' }) })).json();
+  const r = await (await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'admin123' }) })).json();
   return r.token;
 }
 async function circulation(token, patronCode, copyCode, action) {

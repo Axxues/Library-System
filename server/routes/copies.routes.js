@@ -1,8 +1,9 @@
 const router = require('express').Router();
 const auth = require('../middleware/auth');
+const { requireRole } = require('../middleware/auth');
 const { getPool } = require('../db');
 
-router.patch('/:code/condition', auth, async (req, res) => {
+router.patch('/:code/condition', auth, requireRole('admin'), async (req, res) => {
   const { condition, note } = req.body || {};
   if (condition !== 'Good' && condition !== 'Worn' && condition !== 'Damaged') return res.status(400).json({ error: 'condition must be Good, Worn, or Damaged' });
   const cleanNote = typeof note === 'string' && note.trim() ? note.trim() : null;

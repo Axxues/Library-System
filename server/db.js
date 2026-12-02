@@ -16,6 +16,11 @@ function getPool() {
     namedPlaceholders: false,
     waitForConnections: true,
     connectionLimit: 10,
+    // Bounded queue: extra requests fail fast instead of piling up behind a
+    // long lock and stalling unrelated reads indefinitely.
+    queueLimit: 20,
+    connectTimeout: 10000,
+    enableKeepAlive: true,
   });
   return pool;
 }

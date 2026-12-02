@@ -12,6 +12,7 @@ import Loans from './pages/Loans.jsx';
 import Lookup from './pages/Lookup.jsx';
 import Profile from './pages/Profile.jsx';
 import Settings from './pages/Settings.jsx';
+import Manual from './pages/Manual.jsx';
 import { Layout } from './layouts/Layout.jsx';
 
 const gated = (el) => (localStorage.getItem('token') ? el : <Navigate to="/login" />);
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="/lookup" element={<><Lookup /><Footer /></>} />
           <Route path="/profile" element={page(<Profile />)} />
           <Route path="/settings" element={page(<Settings />)} />
+          <Route path="/manual" element={page(<Manual />)} />
           <Route path="*" element={<Navigate to="/desk" />} />
         </Route>
       </Routes>

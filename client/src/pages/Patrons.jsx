@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { api, API_BASE } from '../api.js';
 import policy from '../../../shared/policy.json';
-import { isAdmin } from '../lib/session.js';
 import { cn } from '../lib/cn.js';
 import { BrandLogo } from '../components/brand-logo.jsx';
 import { Badge } from '../components/ui/badge.jsx';
@@ -182,7 +181,6 @@ function PatronsTableSkeleton() {
 
 export default function Patrons() {
   const navigate = useNavigate();
-  const admin = isAdmin();
   const [rows, setRows] = useState([]);
   const [activeByPatron, setActiveByPatron] = useState({});
   const [loading, setLoading] = useState(true);
@@ -320,12 +318,10 @@ export default function Patrons() {
           </Badge>
         }
         actions={
-          admin ? (
-            <Button onClick={() => navigate('/patrons/new')}>
-              <UserPlus className="size-4" aria-hidden="true" />
-              Register patron
-            </Button>
-          ) : null
+          <Button onClick={() => navigate('/patrons/new')}>
+            <UserPlus className="size-4" aria-hidden="true" />
+            Register patron
+          </Button>
         }
       />
 
@@ -416,17 +412,15 @@ export default function Patrons() {
                     <Avatar patron={p} size="lg" />
                     <div className="flex items-center gap-1.5">
                       <Badge variant="success" statusDot>Active</Badge>
-                      {admin && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => openEdit(p)}
-                          aria-label={`Edit ${p.name}`}
-                          className="size-7 text-ink-muted hover:text-ink"
-                        >
-                          <Pencil className="size-3.5" aria-hidden="true" />
-                        </Button>
-                      )}
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => openEdit(p)}
+                        aria-label={`Edit ${p.name}`}
+                        className="size-7 text-ink-muted hover:text-ink"
+                      >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                      </Button>
                     </div>
                   </div>
 
@@ -517,12 +511,10 @@ export default function Patrons() {
                           <QrCode className="size-3.5 text-accent-ink" aria-hidden="true" />
                           Pass
                         </Button>
-                        {admin && (
-                          <Button size="sm" variant="outline" onClick={() => openEdit(p)}>
-                            <Pencil className="size-3.5" aria-hidden="true" />
-                            Edit
-                          </Button>
-                        )}
+                        <Button size="sm" variant="outline" onClick={() => openEdit(p)}>
+                          <Pencil className="size-3.5" aria-hidden="true" />
+                          Edit
+                        </Button>
                         <Button
                           size="sm"
                           variant="ghost"

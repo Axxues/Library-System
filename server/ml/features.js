@@ -1,8 +1,28 @@
-const { recommendWithModel, loadModel } = require('./model');
+const fs = require('node:fs');
+const { recommendWithModel, loadModel, MODEL_PATH } = require('./model');
 
-// Read the artifact once at startup. Production never starts Python, and a
-// missing/corrupt artifact yields null so recommendWithModel uses the baseline.
-const model = loadModel();
+// Cache the artifact but re-check its mtime, so a retrain or a manual
+// `npm run ml:train` takes effect without restarting the API. A missing or
+// corrupt artifact still yields null, and recommendWithModel uses the baseline.
+function createModelCache({
+  load = () => loadModel(),
+  getMtime = () => {
+    try { return fs.statSync(MODEL_PATH).mtimeMs; } catch { return 0; }
+  },
+} = {}) {
+  let mtime = getMtime();
+  let model = load();
+  return function getModel() {
+    const next = getMtime();
+    if (next !== mtime) {
+      mtime = next;
+      model = load();
+    }
+    return model;
+  };
+}
+
+const getModel = createModelCache();
 
 async function buildRecs(tx, patronId, scannedBookId) {
   const [cat] = await tx.conn.query('SELECT id, author, genre, title FROM Books');
@@ -14,7 +34,7 @@ async function buildRecs(tx, patronId, scannedBookId) {
   const popMap = Object.fromEntries(pop.map((x) => [x.id, x.n]));
   // Keep the co-borrow/popularity SQL above: recommendWithModel uses it for the
   // baseline fallback when the artifact is missing or has no vector for a patron.
-  const ids = recommendWithModel({ patronId, scannedBookId, catalog: cat, historyIds: hist, model, k: 5, coBorrow: coMap, popularity: popMap });
+  const ids = recommendWithModel({ patronId, scannedBookId, catalog: cat, historyIds: hist, model: getModel(), k: 5, coBorrow: coMap, popularity: popMap });
   // Return the metadata the UI needs to label a recommendation. Without author
   // and genre the Lookup panel falls back to "Staff pick", which mislabels an
   // algorithmic result as a human-curated one.
@@ -24,4 +44,4 @@ async function buildRecs(tx, patronId, scannedBookId) {
   });
 }
 
-module.exports = { buildRecs };
+module.exports = { buildRecs, createModelCache, getModel };

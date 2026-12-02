@@ -114,7 +114,7 @@ export default function Login({ theme, setTheme }) {
     <div className="min-h-screen bg-canvas text-ink selection:bg-accent-soft lg:grid lg:grid-cols-[1.1fr_0.9fr]">
       {/* Civic masthead — Deep Civic Cobalt architectural surface with subtle hairline grid */}
       <div
-        className="relative hidden flex-col justify-between overflow-hidden border-r border-white/10 px-10 py-11 text-white lg:flex xl:px-14 xl:py-14"
+        className="relative hidden flex-col justify-between overflow-hidden border-r border-white/10 px-10 py-8 text-white lg:flex xl:px-14 xl:py-10"
         style={{
           backgroundColor: '#0F295C',
           backgroundImage:
@@ -137,7 +137,7 @@ export default function Login({ theme, setTheme }) {
           </div>
         </div>
 
-        <div className="relative my-auto max-w-xl space-y-8 py-10">
+        <div className="relative my-auto max-w-xl space-y-6 py-6">
           <div className="space-y-4">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-medium text-blue-100">
               <span className="live-dot" aria-hidden="true" />
@@ -157,7 +157,7 @@ export default function Login({ theme, setTheme }) {
 
           <ul className="divide-y divide-white/10 border-y border-white/10">
             {CAPABILITIES.map(({ icon: Icon, title, description }) => (
-              <li key={title} className="flex items-start gap-3.5 py-3.5">
+              <li key={title} className="flex items-start gap-3.5 py-3">
                 <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[0.06] text-blue-200">
                   <Icon className="size-4 stroke-[1.75]" aria-hidden="true" />
                 </span>
@@ -181,7 +181,7 @@ export default function Login({ theme, setTheme }) {
           </blockquote>
         </div>
 
-        <div className="relative border-t border-white/15 pt-4 text-xs leading-relaxed text-blue-100/70">
+        <div className="relative border-t border-white/15 pt-3 text-xs leading-relaxed text-blue-100/70">
           <p className="font-semibold text-blue-100">
             Notice of system use &amp; data privacy compliance
           </p>
@@ -194,7 +194,7 @@ export default function Login({ theme, setTheme }) {
       </div>
 
       {/* Right panel — clean canvas with theme toggle and single crisp Panel sign-in sheet */}
-      <div className="relative flex min-h-screen flex-col bg-canvas px-5 py-6 sm:px-10 lg:min-h-0 lg:px-14 lg:py-10">
+      <div className="relative flex min-h-screen flex-col bg-canvas px-5 py-6 sm:px-10 lg:min-h-0 lg:px-14 lg:py-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 lg:invisible">
             <BrandLogo className="size-9" />
@@ -222,8 +222,8 @@ export default function Login({ theme, setTheme }) {
           </Button>
         </div>
 
-        <div className="mx-auto flex w-full max-w-md flex-1 items-center py-8">
-          <Panel padding="lg" className="w-full space-y-6">
+        <div className="mx-auto flex w-full max-w-md flex-1 items-center py-4">
+          <Panel padding="lg" className="w-full space-y-5">
             <div className="space-y-2">
               <Badge variant="info" statusDot>
                 Staff authentication

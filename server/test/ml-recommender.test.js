@@ -22,6 +22,13 @@ test('never returns scanned or previously borrowed books', () => {
   assert.ok(!out.includes(1) && !out.includes(2));
 });
 
+test('an all-zero user vector falls back to co-borrow baseline', () => {
+  const model = { version:1, userIds:[7], itemIds:[1,2], userVectors:[[0,0]], itemVectors:[[1,0],[0,1]], metadata:{}, popularity:{1:0,2:0} };
+  const catalog = [{id:1,author:'X',genre:'G'},{id:2,author:'Y',genre:'H'}];
+  const out = recommendWithModel({ patronId:7, scannedBookId:null, catalog, historyIds:[], model, coBorrow:{2:10}, popularity:{}, k:1 });
+  assert.deepStrictEqual(out, [2]);
+});
+
 // Supplementary coverage for the full scoring contract.
 test('weights dot, author, genre and capped popularity exactly', () => {
   const model = { version:1, userIds:[7], itemIds:[10,11,12], userVectors:[[2,0]], itemVectors:[[0.5,0],[0.5,0],[0,1]], metadata:{}, popularity:{11:9,12:1} };

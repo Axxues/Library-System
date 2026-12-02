@@ -6,7 +6,9 @@
     "test": "node scripts/run-tests.js",
     "demo": "node scripts/demo.js",
     "demo:profile": "node scripts/demo-profile.js",
-    "export:training": "node export-training-data.js"
+    "export:training": "node export-training-data.js",
+    "ml:train": "node export-training-data.js && python ../ml/train.py --input ../ml/data/training.json --output ml/artifacts/model.json --real",
+    "db:reconcile": "node scripts/reconcile.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

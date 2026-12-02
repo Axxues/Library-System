@@ -1,12 +1,18 @@
 const router = require('express').Router();
 const { publicError } = require('../errors');
 const { getPatronRecommendations } = require('../services/recommendations.service');
+const { createRateLimiter } = require('../middleware/rate-limit');
 
-router.get('/:code/recommendations', async (req, res) => {
+// Public kiosk endpoint by design (patron code is the key). The limiter keeps
+// sequential IDs from being enumerated at speed; it is not authentication.
+const kioskLimiter = createRateLimiter({ windowMs: 60_000, max: 120, message: 'too many lookups' });
+
+router.get('/:code/recommendations', kioskLimiter, async (req, res) => {
   try {
     res.json(await getPatronRecommendations(req.params.code));
   } catch (e) {
-    res.status(404).json({ error: publicError(e) });
+    if (e && e.message === 'unknown patron') return res.status(404).json({ error: 'unknown patron' });
+    res.status(500).json({ error: publicError(e) });
   }
 });
 

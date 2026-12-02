@@ -1,8 +1,8 @@
 const { getTransaction } = require('../db');
 const { buildRecs } = require('../ml/features');
 
-// Keep in sync with BORROW_LIMIT in client/src/pages/Patrons.jsx.
-const BORROW_LIMIT = 3;
+// One policy file is shared by the API and the client (shared/policy.json).
+const { borrowLimit: BORROW_LIMIT } = require('../../shared/policy.json');
 
 async function circulate({ patronCode, copyCode, action }) {
   const t0 = Date.now();

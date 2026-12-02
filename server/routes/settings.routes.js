@@ -4,6 +4,7 @@ const QRCode = require('qrcode');
 const { authenticator } = require('otplib');
 const auth = require('../middleware/auth');
 const { getPool } = require('../db');
+const { signToken } = require('../security/token');
 
 router.post('/password', auth, async (req, res) => {
   const { current, next } = req.body || {};
@@ -14,7 +15,10 @@ router.post('/password', auth, async (req, res) => {
   if (!u || !(await bcrypt.compare(current || '', u.hash))) return res.status(400).json({ error: 'current password wrong' });
   const hash = await bcrypt.hash(next, 10);
   await pool.query('UPDATE Users SET hash=? WHERE id=?', [hash, req.user.id]);
-  res.json({ ok: true });
+  // The hash is part of every token's fingerprint, so the caller must swap its
+  // old token for one issued against the new hash.
+  const [fresh] = await pool.query('SELECT id, role, hash FROM Users WHERE id=?', [req.user.id]);
+  res.json({ ok: true, token: signToken(fresh[0]), role: fresh[0].role });
 });
 
 router.post('/accent', auth, async (req, res) => {
@@ -39,7 +43,7 @@ router.post('/totp/verify', auth, async (req, res) => {
   const pool = await getPool();
   const [rows] = await pool.query('SELECT totpSecret FROM Users WHERE id=?', [req.user.id]);
   const u = rows[0];
-  if (!u || !u.totpSecret || !authenticator.check((req.body || {}).code || '', u.totpSecret)) return res.status(400).json({ error: 'bad code' });
+  if (!u || !u.totpSecret || !authenticator.check(String((req.body || {}).code || ''), u.totpSecret)) return res.status(400).json({ error: 'bad code' });
   await pool.query('UPDATE Users SET totpEnabled=1 WHERE id=?', [req.user.id]);
   res.json({ ok: true });
 });

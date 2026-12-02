@@ -345,7 +345,6 @@ export default function Scan() {
   return (
     <div className="space-y-6 text-ink">
       <PageHeader
-        context="Sto. Tomas Public Library · Circulation desk"
         title="Dual-QR circulation station"
         description="Verify a borrower pass, register book copy barcodes, then authorize the transaction. Every completed scan updates the shift activity stream."
         actions={
