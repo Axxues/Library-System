@@ -859,7 +859,7 @@ export default function Scan() {
                     </p>
                   </div>
                 </div>
-                <Badge variant={noneOk ? 'destructive' : allOk ? 'success' : 'warning'} statusDot>
+                <Badge variant={noneOk ? 'destructive' : allOk ? 'success' : 'warning'}>
                   {noneOk ? 'Failed' : allOk ? 'Success' : 'Partial'}
                 </Badge>
               </div>

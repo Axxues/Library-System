@@ -113,8 +113,16 @@ function ThresholdRow({ label, value, need }) {
 function Fact({ label, value, mono }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-t border-line py-2.5 first:border-t-0 first:pt-0">
-      <dt className="text-xs text-ink-muted">{label}</dt>
-      <dd className={mono ? 'font-mono text-xs text-ink' : 'text-xs font-medium text-ink'}>{value}</dd>
+      <dt className="shrink-0 text-xs text-ink-muted">{label}</dt>
+      <dd
+        className={
+          mono
+            ? 'min-w-0 break-all text-right font-mono text-xs text-ink'
+            : 'min-w-0 break-words text-right text-xs font-medium text-ink'
+        }
+      >
+        {value}
+      </dd>
     </div>
   );
 }
